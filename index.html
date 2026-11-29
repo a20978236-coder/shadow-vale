@@ -344,11 +344,11 @@ TERR.paint=rule=>{for(let i=0;i<cnt;i++)tp.setY(i,HG[i]);tg.computeVertexNormals
     sA[i*4]=w[0];sA[i*4+1]=w[1];sA[i*4+2]=w[2];sA[i*4+3]=w[3];sB[i*2]=w[4];sB[i*2+1]=w[5];col[i*3]=o.c[0];col[i*3+1]=o.c[1];col[i*3+2]=o.c[2];GM[i]=Math.round(255*clamp(w[0]*o.gm,0,1))}
   for(const k of['position','normal','color','splatA','splatB'])tg.attributes[k].needsUpdate=true;tg.computeBoundingSphere();tg.computeBoundingBox()};
 TERR.paint(valeRule);
-const tm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0});const TU={uLT:{value:[1,2,3,4,5,6].map(()=>V(1,1,1))},uLava:{value:V(-99,0,0)}};TERR.U=TU;TERR.mat=tm;
+const tm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0});const TU={uLT:{value:[1,2,3,4,5,6].map(()=>V(1,1,1))},uLava:{value:V(-99,0,0)},uCaus:{value:0}};TERR.U=TU;TERR.mat=tm;
 tm.onBeforeCompile=s=>{Object.assign(s.uniforms,TU,{tG:{value:TX.grass},tGN:{value:TX.grassN},tD:{value:TX.dirt},tDN:{value:TX.dirtN},tR:{value:TX.rock},tRN:{value:TX.rockN},tS:{value:TX.sand},tC:{value:TX.cobble},tCN:{value:TX.cobbleN},tSn:{value:TX.snow},tM:{value:TX.macro}});
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 splatA;attribute vec2 splatB;varying vec4 vSA;varying vec2 vSB;varying vec3 vWP;varying vec3 vWN;')
     .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvSA=splatA;vSB=splatB;vWP=(modelMatrix*vec4(transformed,1.)).xyz;vWN=normalize(mat3(modelMatrix)*objectNormal);');
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tG,tGN,tD,tDN,tR,tRN,tS,tC,tCN,tSn,tM;uniform vec3 uLT[6];uniform vec3 uLava;varying vec4 vSA;varying vec2 vSB;varying vec3 vWP;varying vec3 vWN;')
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tG,tGN,tD,tDN,tR,tRN,tS,tC,tCN,tSn,tM;uniform vec3 uLT[6];uniform vec3 uLava;uniform float uCaus;varying vec4 vSA;varying vec2 vSB;varying vec3 vWP;varying vec3 vWN;')
     .replace('#include <map_fragment>',`vec2 pp=vWP.xz;float mac=texture2D(tM,pp/190.).r,mac2=texture2D(tM,pp/43.).g,mac3=texture2D(tM,pp/9.).b;
       vec4 wa=vSA;vec2 wb=vSB;wa.y*=.55+.9*mac3;wa.z*=.75+.5*mac2;wa.w*=.7+.6*mac3;wb.x*=.75+.5*mac3;
       wa=pow(max(wa,0.),vec4(1.6));wb=pow(max(wb,0.),vec2(1.6));float wsum=wa.x+wa.y+wa.z+wa.w+wb.x+wb.y+1e-4;wa/=wsum;wb/=wsum;
@@ -360,11 +360,11 @@ tm.onBeforeCompile=s=>{Object.assign(s.uniforms,TU,{tG:{value:TX.grass},tGN:{val
       vec3 alb=cG*uLT[0]*wa.x+cD*uLT[1]*wa.y+cR*uLT[2]*wa.z+texture2D(tS,pp/6.).rgb*uLT[3]*wa.w+texture2D(tC,pp/3.2).rgb*uLT[4]*wb.x+texture2D(tSn,pp/5.).rgb*uLT[5]*wb.y;
       diffuseColor.rgb*=alb;`)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=wa.x*.96+wa.y*.9+wa.z*.82+wa.w*.97+wb.x*.78+wb.y*.6;')
-    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(uLava.y>0.){float lv=smoothstep(uLava.x+2.4,uLava.x-.1,vWP.y);float crk=smoothstep(.56,.66,texture2D(tM,pp/7.).b)*wa.z*smoothstep(uLava.x+9.,uLava.x+1.,vWP.y);totalEmissiveRadiance+=uLava.y*vec3(1.,.3,.05)*(lv*(.55+.45*mac3)+crk*.6)*(.8+.2*sin(uLava.z*1.7+vWP.x*.3));}')
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(uLava.y>0.){float lv=smoothstep(uLava.x+2.4,uLava.x-.1,vWP.y);float crk=smoothstep(.56,.66,texture2D(tM,pp/7.).b)*wa.z*smoothstep(uLava.x+9.,uLava.x+1.,vWP.y);totalEmissiveRadiance+=uLava.y*vec3(1.,.3,.05)*(lv*(.55+.45*mac3)+crk*.6)*(.8+.2*sin(uLava.z*1.7+vWP.x*.3));}\nif(uCaus>0.){vec2 cq=vWP.xz*.3;float tt=uLava.z;vec2 a1=cq+vec2(tt*.31,tt*.17),a2=cq*1.31+vec2(-tt*.23,tt*.29);float s1=sin(a1.x+sin(a1.y*1.3))*sin(a1.y+sin(a1.x*1.1)),s2=sin(a2.x+sin(a2.y*1.2))*sin(a2.y+sin(a2.x*1.4));float cs=pow(max(0.,1.-abs(s1+s2)*.6),5.);totalEmissiveRadiance+=diffuseColor.rgb*uCaus*cs*vec3(.55,1.,.95)*1.7;}')
     .replace('#include <normal_fragment_maps>',`vec2 nG=texture2D(tGN,pp/7.5).xy*2.-1.,nD=texture2D(tDN,pp/4.5).xy*2.-1.,nR=texture2D(tRN,pp/11.).xy*2.-1.,nC=texture2D(tCN,pp/3.2).xy*2.-1.;
       vec2 tn=nG*wa.x*.7+nD*wa.y+nR*wa.z*1.3+nC*wb.x*1.2;vec3 N0=normalize(vWN);vec3 Tg=normalize(vec3(1.,0.,0.)-N0*N0.x);vec3 Bg=cross(Tg,N0);
       normal=normalize((viewMatrix*vec4(normalize(N0+Tg*tn.x+Bg*tn.y),0.)).xyz);`)};
-tm.customProgramCacheKey=()=>'terrain2';
+tm.customProgramCacheKey=()=>'terrain3';
 const terrain=new THREE.Mesh(tg,tm);terrain.receiveShadow=true;scene.add(terrain);TERR.mesh=terrain;TERR.geo=tg;
 }
 TX.waterN.repeat.set(9,9);
@@ -905,7 +905,7 @@ function updateShots(dt){for(const s of shots){if(!s.on)continue;s.life-=dt;
   const hitWorld=solidAt(s.pos.x,s.pos.y,s.pos.z);
   if(s.vis){if(hitWorld)s.life=0;if(s.life<=0){s.on=false;s.mesh.visible=false;s.vis=false}continue}
   if(s.kind!=='orb'){for(const e of G.enemies){if(e.dead||e.state==='spawn')continue;const r=.6*e.def.scale;if(Math.hypot(e.pos.x-s.pos.x,e.pos.z-s.pos.z)<r&&s.pos.y>e.y-.3&&s.pos.y<e.y+2.3*e.def.scale){if(s.kind==='fire')explode(s.pos);else hurtEnemy(e,1,P.pos,s.kind==='bolt'?2.5:3.5,true,false);s.life=0;s.hit=true;break}}
-    if(!s.hit)pvpShot(s);if(s.kind==='fire'&&!s.hit&&(s.life<=0||hitWorld)){s.hit=true;s.life=0;explode(s.pos)}}
+    if(!s.hit){pvpShot(s);if(!s.hit&&REALM)trialShot(s)}if(s.kind==='fire'&&!s.hit&&(s.life<=0||hitWorld)){s.hit=true;s.life=0;explode(s.pos)}}
   else orbHits(s);
   if(hitWorld&&s.kind!=='fire')s.life=0;
   if(s.life<=0){s.on=false;s.mesh.visible=false}}}
@@ -937,7 +937,7 @@ function setHud(){const hp=P.hp/100;if(hud.hp!==hp){$('hpF').style.transform=`sc
   const obj=REALM?realmObjective():storyObjective();
   if(hud.obj!==obj){$('obj').innerHTML=obj;hud.obj=obj}
   const warnNear=G.enemies.some(e=>e.warn&&e.warnType==='c'&&Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)<7.5);if(hud.warn!==warnNear){$('bCounter').classList.toggle('warn',warnNear);$('bCounter').innerHTML=(warnNear?'<b>返</b><i>Counter</i>':LAB[P.cls].evade)+'<s></s>';hud.warn=warnNear;hud.dc=-1}
-  const jl=P.gr?'<b>昇</b><i>Boost</i>':P.air?(P.glide?'<b>落</b><i>Drop</i>':P.state!=='dash'&&airJumpsLeft()?'<b>跳</b><i>Jump</i>':'<b>翔</b><i>Glide</i>'):'<b>跳</b><i>Jump</i>';if(hud.jl!==jl){$('bJump').innerHTML=jl;hud.jl=jl}
+  const jl=P.gr?'<b>昇</b><i>Boost</i>':P.air?(G.uw?'<b>泳</b><i>Swim</i>':P.glide?'<b>落</b><i>Drop</i>':P.state!=='dash'&&airJumpsLeft()?'<b>跳</b><i>Jump</i>':'<b>翔</b><i>Glide</i>'):'<b>跳</b><i>Jump</i>';if(hud.jl!==jl){$('bJump').innerHTML=jl;hud.jl=jl}
   const al=P.glide?'<b>降</b><i>Dive</i>':P.air?'<b>墜</b><i>Plunge</i>':LAB[P.cls].atk;if(hud.al!==al){$('bAtk').innerHTML=al;hud.al=al}
   const hk=!!gpTarget;if(hud.hk!==hk){$('bHook').classList.toggle('ready',hk);$('bHook').classList.toggle('dim',!hk);hud.hk=hk}}
 /* compass */
@@ -1078,7 +1078,7 @@ function onLand(vy){const imp=-vy;mvLand(imp);
   if(imp>12.5&&!P.dive&&!P.plunge){if(P.spd>3){P.rollT=.62;P.landT=0;P.spd=Math.max(P.spd,5)}else P.spd*=.2}
   if(imp>3)SFX.land(clamp(imp/14,.2,1));if(imp>6)puff(V(P.pos.x,P.pos.y+.1,P.pos.z),Math.round(imp/2),[.42,.38,.34],.8,.3);if(imp>14)G.shake=Math.max(G.shake,.2);
   P.plunge=false;P.glide=false;P.dive=false;if(P.state==='plunge')P.state='free'}
-function groundLoco(dt,dir,im,k){const sw=P.swim,RUN=(sw?2.5:RUNS[P.cls]*(1+(P.spr||0)*(MV.spr[P.cls]||.25)))*k,WK=sw?1.1:WALK;let tgt=0;
+function groundLoco(dt,dir,im,k){const sw=P.swim,RUN=(sw?2.5:RUNS[P.cls]*(1+(P.spr||0)*(MV.spr[P.cls]||.25)))*k*(G.uw?.88:1),WK=sw?1.1:WALK;let tgt=0;
   if(im>.12)tgt=im<.55?WK*im/.55:lerp(WK,RUN,(im-.55)/.45);
   /* too steep to stand: slide downhill */
   if(!sw&&P.pos.y-terrainH(P.pos.x,P.pos.z)<.1){const e=.6,dx=(terrainH(P.pos.x+e,P.pos.z)-terrainH(P.pos.x-e,P.pos.z))/(2*e),dz=(terrainH(P.pos.x,P.pos.z+e)-terrainH(P.pos.x,P.pos.z-e))/(2*e),sl=Math.hypot(dx,dz);
@@ -1150,7 +1150,7 @@ function updatePlayer(dt){
   if(!loco&&!P.glide){const hs=Math.hypot(P.vel.x,P.vel.z);P.spd=hs;if(hs>.3)P.head=Math.atan2(P.vel.x,P.vel.z);P.turnW=lerp(P.turnW,0,.2)}
   if(P.rollT>0){P.rollT-=dt;const rs=Math.max(P.spd,4.5);P.vel.x=Math.sin(P.head)*rs;P.vel.z=Math.cos(P.head)*rs;P.spd=rs;loco=false}
   if(P.glide)glidePhys(dt,dir,im);else if(loco){if(!P.air)groundLoco(dt,dir,im,P.state==='throw'?.45:1);else airLoco(dt,dir,im)}
-  if(!P.glide&&!(P.state==='dash'&&P.air))P.vel.y-=GRAV*dt*(P.air&&P.vel.y<0?1.3:1);if(P.vel.y<-44)P.vel.y=-44;
+  if(!P.glide&&!(P.state==='dash'&&P.air))P.vel.y-=GRAV*dt*(G.uw?.34:P.air&&P.vel.y<0?1.3:1);{const fl=G.uw&&!P.plunge&&!P.dive?-6.5:-44;if(P.vel.y<fl)P.vel.y=G.uw?lerp(P.vel.y,fl,.2):fl}
   if(G.view==='1p'&&!P.glide&&(P.state==='free'||P.state==='throw'))P.yaw=cam.yaw;else if((P.state==='free'||P.rollT>0)&&!P.glide)P.yaw=turnTo(P.yaw,P.head,P.air?5:16,dt);
   P.bank=lerp(P.bank,P.glide?clamp(-P.turnW*.45,-.5,.5):(!P.air?clamp(-P.turnW*P.spd*.032,-.24,.24):0),1-Math.exp(-(P.glide?4:8)*dt));
   const tH=terrainH(P.pos.x,P.pos.z),lk=inLake(P.pos.x,P.pos.z);P.swim=!P.air&&lk&&tH<-1.75;const wade=!P.swim&&tH<-.6&&lk&&!P.air;if(wade){P.vel.x*=.55;P.vel.z*=.55;P.spd=Math.min(P.spd,3);if(Math.random()<.2&&P.spd>1)glows.emit(P.pos.x,0,P.pos.z,rnd(-1,1),rnd(.5,1.5),rnd(-1,1),.5,.3,.1,.6,.8,1)}
@@ -1679,8 +1679,8 @@ const WX=(()=>{const N=1500,sd=new Float32Array(N*3);for(let i=0;i<N*3;i++)sd[i]
 function setWeather(w){const u=WX.m.uniforms;if(!w){WX.pts.visible=false;return}WX.pts.visible=true;u.uFall.value=w.fall;u.uSway.value=w.sway;u.uCol.value.fromArray(w.col);u.uCol2.value.fromArray(w.col2||[1,.4,.1]);u.uMix.value=w.mix||0;u.uSize.value=w.size;u.uOp.value=w.op;WX.pts.geometry.setDrawRange(0,w.n||1500)}
 
 /* ---------- the stone circle west of town ---------- */
-const GATES=[{id:'ember',name:'Emberfall',sub:'realm of fire',hex:0xff6a2a,glyph:'炎'},{id:'frost',name:'Frostveil',sub:'realm of ice',hex:0x7fd8ff,glyph:'氷'},{id:'sky',name:'Skyreach',sub:'realm of air',hex:0xffd27a,glyph:'天'}];
-{const cy=GATEC.h;GATES.forEach((gd,k)=>{const a=-Math.PI*.5+k*TAU/3,x=GATEC.x+Math.sin(a)*9,z=GATEC.z+Math.cos(a)*9;gd.gate=makeGate(VALE,x,cy,z,a+Math.PI,gd.hex,gd.name,gd.sub);gd.a=a});
+const GATES=[{id:'ember',name:'Emberfall',sub:'realm of fire',hex:0xff6a2a,glyph:'炎'},{id:'frost',name:'Frostveil',sub:'realm of ice',hex:0x7fd8ff,glyph:'氷'},{id:'sky',name:'Skyreach',sub:'realm of air',hex:0xffd27a,glyph:'天'},{id:'abyss',name:'The Drowned Deep',sub:'realm of water',hex:0x2ad8c8,glyph:'海'}];
+{const cy=GATEC.h;GATES.forEach((gd,k)=>{const a=Math.PI/4+k*TAU/GATES.length,x=GATEC.x+Math.sin(a)*9,z=GATEC.z+Math.cos(a)*9;gd.gate=makeGate(VALE,x,cy,z,a+Math.PI,gd.hex,gd.name,gd.sub);gd.a=a});
   const ws=new THREE.Mesh(GG.pil,rockMat);ws.scale.set(1.3,3.4,1.1);ws.position.set(GATEC.x,cy-.3,GATEC.z);ws.rotation.y=.4;ws.castShadow=ws.receiveShadow=true;VALE.add(ws);addCyl(GATEC.x,GATEC.z,.9,cy-1,cy+3.1);
   const st=new THREE.InstancedMesh(GG.pil,rockMat,10);for(let i=0;i<10;i++){const a=i/10*TAU+.31,x=GATEC.x+Math.sin(a)*15.5,z=GATEC.z+Math.cos(a)*15.5,hh=srnd(1.4,3.2),bb=terrainH(x,z)-.3;setInst(st,i,x,bb,z,srnd(.8,1.2),hh,srnd(.6,.9),a+srnd(-.3,.3),srnd(-.08,.08),srnd(-.08,.08));addCyl(x,z,.6,bb,bb+hh)}
   st.castShadow=st.receiveShadow=true;VALE.add(st)}
@@ -1694,7 +1694,7 @@ function restoreVale(){const S=VSAVE,ga=TERR.geo.attributes;HG.set(S.HG);GM.set(
   CAMPS.length=0;CAMPS.push(...S.camps);G.checkpoint.copy(S.cp);TSTYLE.leaf=[1,1,1,1,1,1,1];VALE.visible=true;TERR.mesh.visible=true;applyAtmos(VALE_ATMOS);setWeather(null)}
 function setTrees(list,colFn){TREES=list;TGRID.clear();for(const t of TREES){const tv=TV[t.v];t.r=tv.trunkR*t.s;t.cy=t.b+tv.crownY*t.s;t.cr=tv.crownR*t.s;const k=tkey(t.x,t.z);if(!TGRID.has(k))TGRID.set(k,[]);TGRID.get(k).push(t)}
   TM=TREES.map(t=>{ie.set(0,t.rot,0);iq.setFromEuler(ie);return new THREE.Matrix4().compose(V(t.x,t.b-.12,t.z),iq,V(t.s,t.s,t.s))});TCOL=TREES.map(colFn);byV=[[],[],[],[],[],[],[]];TREES.forEach((t,i)=>byV[t.v].push(i))}
-function disposeGroup(g){g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.material&&o.material.map&&o.material.map.userData.own)o.material.map.dispose();if(o.geometry&&!Object.values(GG).includes(o.geometry)&&!ROCKG.includes(o.geometry))o.geometry.dispose();if(o.material&&o.material.dispose&&!Object.values(RM).includes(o.material)&&![rockMat,bricksMat,bricksMatS,TERR.mat,grassTopMat].includes(o.material))o.material.dispose()})}
+function disposeGroup(g){g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.material&&o.material.map&&o.material.map.userData.own)o.material.map.dispose();if(o.geometry&&!Object.values(GG).includes(o.geometry)&&!ROCKG.includes(o.geometry))o.geometry.dispose();if(o.material&&o.material.dispose&&!Object.values(RM).includes(o.material)&&![rockMat,bricksMat,bricksMatS,TERR.mat,grassTopMat].includes(o.material)&&!KEEPM.has(o.material))o.material.dispose()})}
 
 /* helpers used by realm builders */
 function rbox(R,x0,x1,z0,z1,y0,top,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,top-y0,z1-z0),mat);m.position.set((x0+x1)/2,(y0+top)/2,(z0+z1)/2);m.castShadow=m.receiveShadow=true;R.group.add(m);addBox(x0,x1,z0,z1,y0,top);return m}
@@ -1850,13 +1850,13 @@ function buildRealm(id){const def=REALMS[id];const R={id,def,name:def.name,glyph
   for(let iz=0;iz<N1;iz++)for(let ix=0;ix<N1;ix++)HG[iz*N1+ix]=R.h(-WS/2+ix*STEP,-WS/2+iz*STEP);
   if(!def.noTerrain)R.hx=null;
   TERR.paint(def.rule.bind(null,R));grass.hm.needsUpdate=grass.gm.needsUpdate=true;TERR.mesh.visible=!def.noTerrain;
-  def.dress.call(def,R);
+  def.dress.call(def,R);trialBuild(R);
   const sp=R.spawn,ya=Math.hypot(sp.x,sp.z)>1?Math.atan2(-sp.x,-sp.z):0,gx=sp.x-Math.sin(ya)*3,gz=sp.z-Math.cos(ya)*3;R.spawnYaw=ya;R.spawnP=V(sp.x+Math.sin(ya)*3.5,0,sp.z+Math.cos(ya)*3.5);R.spawnP.y=terrainH(R.spawnP.x,R.spawnP.z);
   R.gate=makeGate(R.group,gx,terrainH(gx,gz),gz,ya,0xb48cff,'Shadow Vale','the way home');
   setTrees(R.trees||[],def.treeCol);CAMPS.length=0;CAMPS.push(...R.camps);
   TSTYLE.leaf=def.leaf.slice();applyAtmos(def.atmos);setWeather(def.weather);
   VALE.visible=false;scene.add(R.group);if(!RS[id])RS[id]={got:[false,false,false],done:false};R.relics.forEach((r,i)=>{if(RS[id].got[i]){r.got=true;r.g.visible=false}});
-  G.checkpoint.copy(R.spawnP);return R}
+  G.checkpoint.copy(R.spawnP);dedupeMaterials(R.group);return R}
 function teardownRealm(){if(!REALM)return;scene.remove(REALM.group);disposeGroup(REALM.group);REALM=null}
 
 /* ---------- travel: fade, swap, arrive ---------- */
@@ -1874,7 +1874,7 @@ function switchWorld(to){moodReset();resetCombat();gpTarget=null;P.gr=null;P.led
 function warpTick(dt){if(!WARP.on)return false;WARP.t+=dt;
   if(WARP.ph===0&&WARP.t>.5){WARP.ph=1;WARP.n=0;switchWorld(WARP.to)}
   else if(WARP.ph===1&&++WARP.n>=3){WARP.ph=2;WARP.t=0;warpEl.style.opacity='0';const R=REALM;
-    if(R){banner(R.glyph,`${R.name} · find the three relics`);hintFlash(RS[R.id].done?'This realm is restored. The violet gate leads home.':'Gold beams mark the relics. The violet gate leads home.')}else banner('谷','Shadow Vale')}
+    if(R){banner(R.glyph,`${R.name} · ${trialTitle(R.id)}`);hintFlash(trialHint(R.id))}else banner('谷','Shadow Vale')}
   else if(WARP.ph===2&&WARP.t>.5)WARP.on=false;
   return WARP.ph<2}
 function hintFlash(t){const h=$('hint');h.textContent=t;h.classList.add('on');clearTimeout(hintFlash.to);hintFlash.to=setTimeout(()=>h.classList.remove('on'),5200)}
@@ -1888,12 +1888,12 @@ function realmTick(dt){WU2.value=G.t;
   if(WX.pts.visible){const u=WX.m.uniforms;u.uT.value=G.t;u.uC.value.copy(camera.position);u.uScale.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360))}
   WARP.lock-=dt;
   if(!REALM&&BEACON.g){const B=BEACON,t=G.t;B.big.rotation.y=t*.35;B.g.position.y+=Math.sin(t*.8)*.004;B.ring.rotation.z=t*.25;B.ring2.rotation.z=-t*.18;B.sh.forEach((m,i)=>{const a=t*.5+i/7*TAU;m.position.set(Math.sin(a)*7,Math.sin(t*1.3+i)*2.2,Math.cos(a)*7);m.rotation.y=t+i});B.gl.material.opacity=.45+Math.sin(t*1.7)*.08}
-  if(!REALM){/* the stone circle */for(const gd of GATES){const g=gd.gate;g.gemM.emissiveIntensity=RS[gd.id]&&RS[gd.id].done?2.6+Math.sin(G.t*3)*.5:1.6;
-      if(RS[gd.id]&&RS[gd.id].done)g.gemM.emissive.set(0xffe08a);
+  if(!REALM){/* the stone circle */for(const gd of GATES){const g=gd.gate;g.gemM.emissiveIntensity=RS[gd.id]&&(RS[gd.id].done||RS[gd.id].tr&&RS[gd.id].tr.done)?2.6+Math.sin(G.t*3)*.5:1.6;
+      if(RS[gd.id]&&(RS[gd.id].done||RS[gd.id].tr&&RS[gd.id].tr.done))g.gemM.emissive.set(0xffe08a);
       if(G.mode==='play'&&!WARP.on&&WARP.lock<=0&&!P.gr&&P.state!=='dead'&&Math.hypot(P.pos.x-g.x,P.pos.z-g.z)<1.15&&Math.abs(P.pos.y-g.y)<2.6)startWarp(gd.id,gd.hex)}
     return}
   const R=REALM;TERR.U.uLava.value.z=G.t;
-  if(G.mode!=='play')return;
+  if(G.mode!=='play')return;trialTick(dt);
   /* safe ground for respawns */
   safeT-=dt;if(safeT<=0&&!P.air&&!P.swim){safeT=.3;const x=P.pos.x,z=P.pos.z,g=terrainH(x,z);let ok=!(R.lava!=null&&g<R.lava+.3)&&P.pos.y>-20;
     if(ok&&R.def.noTerrain)for(const[a,b]of[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]])if(surfaceAt(x+a,z+b,P.pos.y+.5)<P.pos.y-1.5)ok=false;if(ok)SAFE.copy(P.pos)}
@@ -1910,7 +1910,7 @@ function realmTick(dt){WU2.value=G.t;
   if(R.camps.some(c=>c.cleared&&c.respawn===0&&!c.told)){for(const c of R.camps)if(c.cleared&&c.respawn===0&&!c.told){c.told=true;floatText('The relic is unguarded',V(c.x,P.pos.y+3,c.z),true,'#ffe08a')}}
   /* the way home */
   const g=R.gate;if(!WARP.on&&WARP.lock<=0&&!P.gr&&P.state!=='dead'&&Math.hypot(P.pos.x-g.x,P.pos.z-g.z)<1.15&&Math.abs(P.pos.y-g.y)<2.6)startWarp('vale',0xb48cff)}
-function realmObjective(){const R=REALM,k=RS[R.id].got.filter(Boolean).length;return k<3?`${R.name} · relics <b>${k}/3</b>`:`${R.name} restored · <b>gate home</b>`}
+function realmObjective(){return trialObjective()}
 
 /* compass: realm relics and gates */
 {for(const s of SHRINES)s.cmp.hide=()=>!!REALM;castleMk.hide=()=>!!REALM;
@@ -1976,9 +1976,9 @@ function setLeader(v){if(v===NET.leader)return;NET.leader=v;
     for(const c of CAMPS){const live=c.list.filter(e=>!e.dead).length;c.active=live>0;if(live)c.alive=Math.max(c.alive,live)}}}
 
 /* shared progress: shrines, the Shōgun, relics */
-const RCODE={ember:'e',frost:'f',sky:'s'};
+const RCODE={ember:'e',frost:'f',sky:'s',abyss:'a'};
 function questState(){const q={s:0,r:0,g:G.phase,l:{}};SHRINES.forEach((s,i)=>{if(s.state==='pure')q.s|=1<<i;if(s.ready)q.r|=1<<i});
-  for(const id in RCODE){const r=RS[id];if(r)q.l[RCODE[id]]=r.got.reduce((m,g,i)=>g?m|(1<<i):m,0)}q.c=STORY.ch;q.m=STORY.bits;return q}
+  for(const id in RCODE){const r=RS[id];if(r)q.l[RCODE[id]]=r.got.reduce((m,g,i)=>g?m|(1<<i):m,0)}q.c=STORY.ch;q.m=STORY.bits;q.tr=trialPack();return q}
 function applyQuest(q){if(!q)return;storyMerge(q);let changed=false;
   SHRINES.forEach((s,i)=>{if((q.r>>i)&1&&!s.ready&&s.state==='corrupt'){s.ready=true;changed=true}
     if((q.s>>i)&1&&s.state!=='pure'){s.state='pure';s.ready=true;for(const c of s.crys)c.material=crysPure;s.beam.material.color.set(0x6fe8ff);s.ring.material.color.set(0x6fe8ff);changed=true;floatText(`${s.name} cleansed by your party`,V(P.pos.x,P.pos.y+2.6,P.pos.z),false,'#7fe6ff')}});
@@ -1997,7 +1997,7 @@ function makeAlly(peer){const a={peer,pos:V(),tpos:V(),vel:V(),yaw:0,ph:0,t:0,cl
   cmpAdd('<i style="border-radius:50%;transform:none;width:8px;height:8px"></i>','mk',0,()=>a.pos);a.cmp=CMP[CMP.length-1];a.cmp.hide=()=>!a.inWorld;const ci=a.cmp.el.firstChild;ci.style.background=ci.style.borderColor='#'+new THREE.Color(a.col).getHexString();
   return a}
 function allyRig(a,cls){if(a.cls===cls)return;if(a.rig)scene.remove(a.rig.root);const m=cls==='knight'?rimMat({vertexColors:true,roughness:.5,metalness:.5,envMapIntensity:.7},a.col,{k:1}):rimMat({vertexColors:true,roughness:.8,metalness:.04},a.col);m.userData.U.uRim.value.set(a.col).multiplyScalar(.35);
-  const r=new Rig(GEO[cls][0],m,CH[cls]);r.mesh.position.y=-PIV;scene.add(r.root);a.rig=r;a.cls=cls;
+  const r=new Rig(GEO[cls][0],m,CH[cls]);r.mesh.position.y=-PIV;scene.add(r.root);a.rig=r;a.cls=cls;addShadowProxy(r,GEO[cls][1]);
   if(GEO[cls][1]){const lo=new THREE.SkinnedMesh(GEO[cls][1],m);lo.position.y=-PIV;r.root.add(lo);lo.bind(r.mesh.skeleton,r.mesh.bindMatrix);lo.frustumCulled=false;lo.castShadow=true;a.lo=lo}else a.lo=null;
   if(cls==='ninja'){a.kat=katana(a.col);r.b.handR.add(a.kat);a.kat.scale.setScalar(.001)}else if(cls==='knight'){a.kat=crystalBlade(0x9a52ff);r.b.handR.add(a.kat);a.kat.scale.setScalar(.001)}else a.kat=null;
   if(!a.tag){a.tag=new THREE.Sprite(new THREE.SpriteMaterial({map:allyTag(a.name,a.col),transparent:true,depthWrite:false,depthTest:false,fog:false}));a.tag.scale.set(2.4,.6,1);a.tag.renderOrder=20;scene.add(a.tag)}
@@ -2032,7 +2032,7 @@ function poseAlly(a,dt){const pr=a.pr,r=a.rig,b=r.b,f=pr.f|0,wiz=a.cls==='wizard
 function hostile(a){return NET.pvp&&a.inWorld&&a.pr&&a.pr.pv===1&&a.pr.m===1&&!a.T.dead}
 function pvpHit(a,dmg,fx,fz){if(G.t-(a.pvT||-9)<.18)return false;a.pvT=G.t;netEv({k:'d',to:a.peer,d:Math.round(dmg),x:r1(fx),z:r1(fz),pv:1});
   const hp=V(a.pos.x,a.pos.y+1.2,a.pos.z);burst(hp,14,[1,.35,.3],6,.4);SFX.hit();G.hitStop=Math.max(G.hitStop,.05);return true}
-function pvpArea(p,rad,dmg,yaw,half){if(!NET.on||!NET.pvp)return;for(const a of NET.allies.values()){if(!hostile(a))continue;const dx=a.pos.x-p.x,dz=a.pos.z-p.z,d=Math.hypot(dx,dz);
+function pvpArea(p,rad,dmg,yaw,half){if(REALM)trialArea(p,rad,dmg,yaw,half);if(!NET.on||!NET.pvp)return;for(const a of NET.allies.values()){if(!hostile(a))continue;const dx=a.pos.x-p.x,dz=a.pos.z-p.z,d=Math.hypot(dx,dz);
   if(d>rad+.4||Math.abs(a.pos.y-p.y)>2.4)continue;if(half!=null&&half<3&&d>.9&&Math.abs(angDiff(yaw,Math.atan2(dx,dz)))>half)continue;pvpHit(a,dmg,p.x,p.z)}}
 function pvpShot(s){if(!NET.on||!NET.pvp||s.vis||s.kind==='orb')return;for(const a of NET.allies.values()){if(!hostile(a))continue;
   if(Math.hypot(a.pos.x-s.pos.x,a.pos.z-s.pos.z)<.65&&s.pos.y>a.pos.y-.2&&s.pos.y<a.pos.y+2.1){if(s.kind==='fire')explode(s.pos);else pvpHit(a,s.kind==='bolt'?12:10,s.pos.x-s.vel.x*.05,s.pos.z-s.vel.z*.05);s.life=0;s.hit=true;return}}}
@@ -2086,7 +2086,7 @@ function netTick(rdt){if(!NET.on||!NET.party)return;const dt=Math.min(rdt,.05);
     a.T.dead=!!((pr.f|0)&F_DEAD);const S=sampleAlly(a,performance.now()-INTERP*1000);
     if(S){if(Math.hypot(S.x-a.pos.x,S.z-a.pos.z)>10)a.pos.set(S.x,S.y,S.z);else{const k=1-Math.exp(-30*dt);a.pos.x+=(S.x-a.pos.x)*k;a.pos.z+=(S.z-a.pos.z)*k;a.pos.y+=(S.y-a.pos.y)*k}a.yaw=turnTo(a.yaw,S.r,24,dt)}
     else{const k=1-Math.exp(-12*dt);a.pos.x+=(a.tpos.x-a.pos.x)*k;a.pos.z+=(a.tpos.z-a.pos.z)*k;a.pos.y+=(a.tpos.y-a.pos.y)*k;a.yaw=turnTo(a.yaw,pr.y||0,14,dt)}
-    const dc=camera.position.distanceTo(a.pos),near=dc<11,lo=a.lo;a.rig.mesh.visible=near||!lo;if(lo)lo.visible=!near;a.rig.mesh.castShadow=dc<40;if(lo)lo.castShadow=dc<40;
+    const dc=camera.position.distanceTo(a.pos),near=dc<11,lo=a.lo;a.rig.mesh.visible=near||!lo;if(lo)lo.visible=!near;a.rig.mesh.castShadow=a.rig.shadowP?(a.rig.shadowP.visible=dc<4,false):dc<40;if(lo)lo.castShadow=dc<40;
     if(dc>70&&((a.skipN=(a.skipN|0)+1)%3)){a.rig.root.position.set(a.pos.x,a.pos.y+PIV,a.pos.z);a.rig.root.rotation.y=a.yaw;a.tag.position.set(a.pos.x,a.pos.y+2.45,a.pos.z);continue}a.tag.material.color.set(hostile(a)?0xff5a5a:0xffffff);poseAlly(a,dt)}
   if(NET.joinAfter&&!WARP.on){const a=NET.allies.get(NET.joinAfter);NET.joinAfter=null;if(a&&a.pr&&a.pr.w===myWorld())placeAt(V(a.tpos.x+1.5,a.tpos.y+1,a.tpos.z+1.5),a.pr.y||0)}
   /* what I send: my state about 12 times a second, recent events, and the enemies if I lead this world */
@@ -2229,21 +2229,25 @@ function placeKey(){const f=KEYB.f.copy(keyOff).normalize(),r=KEYB.r.set(0,1,0).
   const a=Math.round(P.pos.dot(r)/tx)*tx,b=Math.round(P.pos.dot(u)/tx)*tx,c=P.pos.dot(f);
   KEYB.t.copy(r).multiplyScalar(a).addScaledVector(u,b).addScaledVector(f,c);key.target.position.copy(KEYB.t);key.position.copy(KEYB.t).add(keyOff)}
 /* a small pool of point lights shared by hits, spells, lanterns and the rift; the count never changes, so shaders never recompile */
-const LP={n:2,L:[],flash:[],stat:[]};
+const LP={n:2,L:[],flash:[],stat:[],realm:null};
 for(let i=0;i<LP.n;i++){const l=new THREE.PointLight(0xffffff,0,14,2);scene.add(l);LP.L.push({l,src:null,cur:0})}
 function flashLight(pos,col,k){if(!pos)return;let f=LP.flash.find(x=>x.t>=x.life);
   if(!f){if(LP.flash.length<12){f={p:V(),c:new THREE.Color(),t:0,life:.3,I:0,r:8};LP.flash.push(f)}else f=LP.flash.reduce((a,b)=>a.t/a.life>b.t/b.life?a:b)}
   f.p.copy(pos);f.p.y+=.5;if(Array.isArray(col))f.c.setRGB(col[0],col[1],col[2]);else f.c.set(col);const m=Math.max(f.c.r,f.c.g,f.c.b,.001);f.c.multiplyScalar(1/m);
   f.t=0;f.life=.2+Math.min(k,40)*.008;f.I=Math.min(70,8+k*1.7);f.r=Math.min(18,6+k*.25)}
 function lpStatic(o){o.c=new THREE.Color(o.col);LP.stat.push(o);return o}
-function lpTick(dt){const cp=camera.position,cand=[];
-  for(const f of LP.flash){if(f.t>=f.life)continue;f.t+=dt;const u=Math.min(1,f.t/f.life),I=f.I*(1-u)*(1-u);const d2=f.p.distanceToSquared(cp);if(d2>1800)continue;cand.push({o:f,p:f.p,c:f.c,I,r:f.r,s:I*3/(1+d2/400),fast:true})}
-  if(!REALM)for(const s of LP.stat){const k=s.k?s.k():1;if(k<=.01)continue;const fl=s.fl?(.86+.1*Math.sin(G.t*s.fl+s.ph)+.05*Math.sin(G.t*s.fl*2.7+1)):1,I=s.I*k*fl;const p=s.pf?s.pf():s.p;const d2=p.distanceToSquared(cp);if(d2>(s.far||2600))continue;cand.push({o:s,p,c:s.c,I,r:s.r,s:I/(1+d2/300)})}
-  cand.sort((a,b)=>b.s-a.s);const top=cand.slice(0,LP.n),used=new Set();
-  for(const L of LP.L){const c=top.find(x=>x.o===L.src);if(c){used.add(c);L.want=c}else L.want=null}
-  for(const L of LP.L){if(L.want)continue;const c=top.find(x=>!used.has(x));if(c){used.add(c);L.src=c.o;L.want=c;L.cur=c.fast?c.I:0}}
+const LPC=[];for(let i=0;i<40;i++)LPC.push({o:null,p:null,c:null,I:0,r:0,s:0,fast:false});
+function lpTick(dt){const cp=camera.position;let n=0;
+  const add=(o,p,c,I,r,sc,fast)=>{if(n>=LPC.length)return;const q=LPC[n++];q.o=o;q.p=p;q.c=c;q.I=I;q.r=r;q.s=sc;q.fast=fast};
+  for(const f of LP.flash){if(f.t>=f.life)continue;f.t+=dt;const u=Math.min(1,f.t/f.life),I=f.I*(1-u)*(1-u);const d2=f.p.distanceToSquared(cp);if(d2>1800)continue;add(f,f.p,f.c,I,f.r,I*3/(1+d2/400),true)}
+  if(!REALM||LP.realm)for(const s of (REALM?LP.realm:LP.stat)){const k=s.k?s.k():1;if(k<=.01)continue;const fl=s.fl?(.86+.1*Math.sin(G.t*s.fl+s.ph)+.05*Math.sin(G.t*s.fl*2.7+1)):1,I=s.I*k*fl;const p=s.pf?s.pf():s.p;const d2=p.distanceToSquared(cp);if(d2>(s.far||2600))continue;add(s,p,s.c,I,s.r,I/(1+d2/300),false)}
+  for(const L of LP.L){L.want=null;L.wi=-1}
+  for(let t=0;t<LP.n;t++){let bi=-1,bs=-1;for(let i=0;i<n;i++){const q=LPC[i];if(q.s>bs&&!q.taken){bs=q.s;bi=i}}if(bi<0)break;LPC[bi].taken=true}
+  for(const L of LP.L){for(let i=0;i<n;i++){const q=LPC[i];if(q.taken&&q.o===L.src&&!q.used){q.used=true;L.want=q;break}}}
+  for(const L of LP.L){if(L.want)continue;for(let i=0;i<n;i++){const q=LPC[i];if(q.taken&&!q.used){q.used=true;L.want=q;L.src=q.o;L.cur=q.fast?q.I:0;break}}}
   for(const L of LP.L){const l=L.l,c=L.want;if(!c){L.cur=Math.max(0,L.cur-dt*60);l.intensity=L.cur;if(L.cur<=0)L.src=null;continue}
-    L.cur=c.fast?c.I:lerp(L.cur,c.I,1-Math.exp(-8*dt));l.intensity=L.cur;l.position.copy(c.p);l.color.copy(c.c);l.distance=c.r}}
+    L.cur=c.fast?c.I:lerp(L.cur,c.I,1-Math.exp(-8*dt));l.intensity=L.cur;l.position.copy(c.p);l.color.copy(c.c);l.distance=c.r}
+  for(let i=0;i<n;i++){LPC[i].taken=false;LPC[i].used=false}}
 
 /* moods for the vale: golden day, a moonlit night, and the eclipse over the crater */
 const MOODS={day:Object.assign({},VALE_ATMOS,{keyDir:SUN.toArray(),ecl:0,nightK:0})};
@@ -2257,7 +2261,7 @@ const MOOD={cur:'day',to:null,t:0,dur:2.8,bk:0,nightK:0,eclK:0};
 function lerpA(a,b,k){if(typeof b==='number')return typeof a==='number'?a+(b-a)*k:b;if(Array.isArray(b))return b.map((v,i)=>lerpA(a&&a[i],v,k));
   if(b&&typeof b==='object'){const o={};for(const n in b)o[n]=lerpA(a?a[n]:undefined,b[n],k);return o}return k<.5&&a!==undefined?a:b}
 function applyMood(A){applyAtmos(A);keyOff.fromArray(A.keyDir).normalize().multiplyScalar(120);sky.material.uniforms.uEcl.value=A.ecl;MOOD.nightK=A.nightK;MOOD.eclK=A.ecl;WINM.m.material.emissiveIntensity=1.6+2.4*A.nightK}
-function moodReset(apply){const was=MOOD.cur!=='day'||MOOD.to;MOOD.cur='day';MOOD.to=null;keyOff.copy(SUN).multiplyScalar(120);sky.material.uniforms.uEcl.value=0;MOOD.nightK=0;MOOD.eclK=0;WINM.m.material.emissiveIntensity=1.6;if(apply&&was&&!REALM)applyAtmos(VALE_ATMOS)}
+function moodReset(apply){G.uw=false;TERR.U.uCaus.value=0;LP.realm=null;TR.id=null;TR.R=null;TR.objs=[];const was=MOOD.cur!=='day'||MOOD.to;MOOD.cur='day';MOOD.to=null;keyOff.copy(SUN).multiplyScalar(120);sky.material.uniforms.uEcl.value=0;MOOD.nightK=0;MOOD.eclK=0;WINM.m.material.emissiveIntensity=1.6;if(apply&&was&&!REALM)applyAtmos(VALE_ATMOS)}
 function moodWanted(){if(G.mode==='title')return'day';const id=CHAP[STORY.ch].id;
   if(id==='lanterns'&&!CHAP[STORY.ch].done())return'night';
   const near=Math.hypot(P.pos.x-RIFT.x,P.pos.z-RIFT.z)<150;if((id==='colossus'&&!sb(B_TITAN))||(titanE.used&&!titanE.dead))return near?'eclipse':'day';return'day'}
@@ -2269,7 +2273,7 @@ function moodTick(dt){if(REALM||WARP.on)return;const want=moodWanted();
 /* ---------- movement: coyote time, jump buffer, double jumps, sprint, perfect dodge ---------- */
 const MV={air:{ninja:2,wizard:1,knight:1},spr:{ninja:.3,wizard:.22,knight:.26}};
 function airJumpsLeft(){return(P.airJ|0)<(MV.air[P.cls]||1)}
-function mvAirJump(){if(P.state==='dash'||P.state==='lunge'||P.state==='ult'||P.swim||P.glide)return false;
+function mvAirJump(){if(P.state==='dash'||P.state==='lunge'||P.state==='ult'||P.swim||P.glide)return false;if(G.uw)return uwStroke();
   if((P.coy||0)>0&&!P.jumped&&P.vel.y<=.5){P.coy=0;P.jumpT=.01;return true}
   if(P.vel.y<0){const h=P.pos.y-surfaceAt(P.pos.x,P.pos.z,P.pos.y);if(h<Math.max(.35,-P.vel.y*.11)){P.jbuf=.2;return true}}
   if(airJumpsLeft()&&(P.state==='free'||P.state==='attack'||P.state==='throw')){P.airJ=(P.airJ|0)+1;doAirJump();return true}
@@ -2340,7 +2344,7 @@ function storyObjective(){if(STORY.pend)return`Chapter complete · <b>${CHAP[STO
 function storyHandlesVictory(){if(G.finale)return false;G.phase=2;return true}
 function storyReset(){STORY.ch=0;STORY.bits=0;STORY.pend=null;STORY.sealT.fill(0);STORY.lanT.fill(0);G.finale=false;DLG.q.length=0;dlgShow(null);moodReset(true);
   TITAN_C.respawn=0;for(const c of CAMPS)if(c.story){c.cleared=false;c.alive=c.comp.length;c.rt=0}}
-function storyMerge(q){if(!q)return;if(q.m)STORY.bits|=q.m;if(typeof q.c==='number'&&q.c>STORY.ch&&q.c<CHAP.length){STORY.ch=q.c;STORY.pend=null;banner(CHAP[STORY.ch].k,`Chapter ${STORY.ch+1} · ${CHAP[STORY.ch].name}`);storySyncCamps()}}
+function storyMerge(q){if(!q)return;if(q.m)STORY.bits|=q.m;trialMerge(q.tr);if(typeof q.c==='number'&&q.c>STORY.ch&&q.c<CHAP.length){STORY.ch=q.c;STORY.pend=null;banner(CHAP[STORY.ch].k,`Chapter ${STORY.ch+1} · ${CHAP[STORY.ch].name}`);storySyncCamps()}}
 function storySyncCamps(){for(let i=0;i<3;i++){if(sb(B_SEAL+i))SEAL_C[i].cleared=true;if(sb(B_ONI+i))ONI_C[i].cleared=true}for(let i=0;i<5;i++)if(sb(B_LAN+i))LAN_C[i].cleared=true;
   if(sb(B_TITAN)&&!TITAN_C.respawn){TITAN_C.respawn=240;if(!titanE.used){TITAN_C.cleared=true;TITAN_C.rt=240}}}
 function chapterIntro(){const C=CHAP[STORY.ch];banner(C.k,`Chapter ${STORY.ch+1} · ${C.name}`);if(C.intro)dlgQueue(C.intro);SFX.wave();storySave(true);
@@ -2351,14 +2355,14 @@ function storyTick(rdt){const C=CHAP[STORY.ch];
   if(STORY.pend){STORY.pend.t+=rdt;if(STORY.pend.t>(C.id==='colossus'?7:4.2)){STORY.pend=null;
       if(C.id==='colossus'){G.finale=true;STORY.ch++;storySave(true);victory();return}if(STORY.ch<CHAP.length-1){STORY.ch++;chapterIntro()}}}
   sealTick(rdt);lanternTick(rdt);for(let i=0;i<3;i++)if(!sb(B_ONI+i)&&ONI_C[i].cleared&&storyCh()==='oni'){STORY.bits|=1<<(B_ONI+i);const n=cntB(B_ONI,3);banner('鬼',`${ONI[i].name} defeated · ${n}/3`);storySave(true)}
-  STORY.mk=REALM?null:C.mark();dlgTick(rdt);STORY.saveT-=rdt;if(STORY.saveT<=0){STORY.saveT=3;storySave()}}
+  STORY.mk=REALM?trialMark():C.mark();dlgTick(rdt);STORY.saveT-=rdt;if(STORY.saveT<=0){STORY.saveT=3;storySave()}}
 function storySave(force){if(G.mode!=='play'&&G.mode!=='pause'&&!force)return;const o={v:1,ch:STORY.ch,b:STORY.bits,q:questState(),h:P.cls};const s=JSON.stringify(o);if(s===STORY.last)return;STORY.last=s;try{localStorage.setItem('svStory',s)}catch(e){}}
 function storyRead(){try{const o=JSON.parse(localStorage.getItem('svStory')||'null');return o&&o.v===1?o:null}catch(e){return null}}
 function storyHasSave(){const o=storyRead();return!!(o&&(o.ch>0||o.b||(o.q&&(o.q.s||o.q.g))))}
 function storyStartLabel(){const o=storyRead();return storyHasSave()?`Continue · Chapter ${Math.min(CHAP.length,(o.ch|0)+1)}`:'Enter the vale'}
 function storyLoadSave(){if(G.newStory){G.newStory=false;try{localStorage.removeItem('svStory')}catch(e){}STORY.last='';return}const o=storyRead();if(!o)return;const q=o.q||{};
   SHRINES.forEach((s,i)=>{if((q.s>>i)&1){s.state='pure';s.ready=true;for(const c of s.crys)c.material=crysPure;s.beam.material.color.set(0x6fe8ff);s.ring.material.color.set(0x6fe8ff)}});
-  G.phase=q.g|0;for(const id in RCODE){const m=q.l&&q.l[RCODE[id]];if(!m)continue;RS[id]={got:[0,1,2].map(i=>!!((m>>i)&1)),done:false};RS[id].done=RS[id].got.every(Boolean)}
+  G.phase=q.g|0;for(const id in RCODE){const m=q.l&&q.l[RCODE[id]];if(!m)continue;RS[id]={got:[0,1,2].map(i=>!!((m>>i)&1)),done:false};RS[id].done=RS[id].got.every(Boolean)}trialMerge(q.tr);
   for(const c of CAMPS){if(c.shrine&&c.shrine.state==='pure')c.cleared=true;if(c.boss&&!c.titan&&G.phase>=2)c.cleared=true}
   STORY.ch=clamp(o.ch|0,0,CHAP.length-1);STORY.bits=o.b|0;storySyncCamps();if(STORY.ch>=2&&nPure()===4)G.checkpoint.set(FOUNT.x,FOUNT.y,FOUNT.z+7)}
 function storyBegin(){if(STORY.ch>0||nPure()>0)hintI=HINTS.length;chapterIntro()}
@@ -2372,21 +2376,24 @@ function dlgTick(dt){if(DLG.t>0){DLG.t-=dt;if(DLG.t<=0)dlgNext()}}
 
 /* seal stones: monoliths with a crown crystal; cracked red, restored blue, purple while an Oni holds them */
 const SEALM=[];const sealRuneG=new THREE.TorusGeometry(1.15,.06,6,32);
-SEALS.forEach((s,i)=>{const g=new THREE.Group();g.position.set(s.x,s.h,s.z);const st=new THREE.Mesh(GG.pil,rockMat);st.scale.set(1.5,5.2,1.2);st.position.y=-.4;st.rotation.y=i*1.3;st.castShadow=st.receiveShadow=true;g.add(st);
-  const em=new THREE.MeshStandardMaterial({color:0x14060c,emissive:0xff2a4a,emissiveIntensity:1.4,roughness:.3,flatShading:true});const cr=new THREE.Mesh(GG.gem,em);cr.position.y=6.1;cr.scale.set(1,1.5,1);g.add(cr);
-  const rm=new THREE.MeshBasicMaterial({color:0xff2a4a,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false});
-  const r1=new THREE.Mesh(sealRuneG,rm);r1.rotation.x=Math.PI/2;r1.position.y=2.2;g.add(r1);const r2=new THREE.Mesh(sealRuneG,rm);r2.rotation.x=Math.PI/2;r2.position.y=3.6;r2.scale.setScalar(.92);g.add(r2);
-  const gm=teleMat();gm.uniforms.uHalf.value=Math.PI;gm.uniforms.uCol.value.set(0xffd27a);const ring=new THREE.Mesh(TELE_GEO,gm);ring.scale.setScalar(3.4);ring.position.y=.08;ring.visible=false;ring.renderOrder=4;g.add(ring);
-  VALE.add(g);addCyl(s.x,s.z,1.1,s.h-1,s.h+4.8);addGP(s.x,s.h+4.8,s.z);
-  const L=lpStatic({p:V(s.x,s.h+5.6,s.z),col:0xff2a4a,I:7,r:12,fl:3,ph:i,k:()=>1});SEALM.push({g,cr,em,rm,r1,r2,ring,gm,L})});
+const SEALI={st:new THREE.InstancedMesh(GG.pil,rockMat,SEALS.length),cr:new THREE.InstancedMesh(GG.gem,new THREE.MeshBasicMaterial({color:0xffffff}),SEALS.length),
+  rr:new THREE.InstancedMesh(sealRuneG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false}),SEALS.length*2)};
+SEALI.st.castShadow=SEALI.st.receiveShadow=true;SEALI.cr.frustumCulled=SEALI.rr.frustumCulled=false;VALE.add(SEALI.st,SEALI.cr,SEALI.rr);
+SEALS.forEach((s,i)=>{setInst(SEALI.st,i,s.x,s.h-.4,s.z,1.5,5.2,1.2,i*1.3);SEALI.st.setColorAt(i,icol.setRGB(.8,.78,.82));SEALI.cr.setColorAt(i,icol.setRGB(1,.2,.3));SEALI.rr.setColorAt(i*2,icol.setRGB(1,.2,.3));SEALI.rr.setColorAt(i*2+1,icol.setRGB(1,.2,.3));
+  const gm=teleMat();gm.uniforms.uHalf.value=Math.PI;gm.uniforms.uCol.value.set(0xffd27a);const ring=new THREE.Mesh(TELE_GEO,gm);ring.scale.setScalar(3.4);ring.position.set(s.x,s.h+.08,s.z);ring.visible=false;ring.renderOrder=4;VALE.add(ring);
+  addCyl(s.x,s.z,1.1,s.h-1,s.h+4.8);addGP(s.x,s.h+4.8,s.z);
+  const L=lpStatic({p:V(s.x,s.h+5.6,s.z),col:0xff2a4a,I:7,r:12,fl:3,ph:i,k:()=>1});SEALM.push({ring,gm,L,col:new THREE.Color(0xff2a4a),k:1,ry:0,r1:0,r2:0})});
 const ONI=[{name:'Kurogane the Iron Oni',k:'鉄鬼',rim:0xff4a2a},{name:'Akabane the Red Wing',k:'赤羽',rim:0xff2a7a},{name:'Yamiwara the Hollow',k:'闇童',rim:0xb04aff}];
 const SEAL_C=SEALS.map((s,i)=>storyCamp(s.x+5,s.z+3,[['grunt','grunt','thrower','grunt'],['grunt','brute','grunt','thrower'],['grunt','grunt','brute','thrower','grunt']][i],24,()=>storyCh()==='seals'&&!sb(B_SEAL+i)));
 const ONI_C=SEALS.map((s,i)=>storyCamp(s.x-3,s.z-4,['brute','grunt','thrower','grunt'],30,()=>storyCh()==='oni'&&!sb(B_ONI+i),{elite:ONI[i]}));
 function storyCamp(x,z,comp,ar,need,extra){const c=campOf(x,z,comp,0);Object.assign(c,{ar,need,story:true},extra||{});CAMPS.push(c);return c}
 function sealTick(dt){const ch=storyCh();SEALS.forEach((s,i)=>{const M=SEALM[i];const ok=sb(B_SEAL+i),anchor=ch==='oni'&&!sb(B_ONI+i);
-    const col=anchor?0xb04aff:ok||STORY.ch>2?0x6fe8ff:STORY.ch<2?0x9a8a8a:0xff2a4a;M.em.emissive.set(col);M.rm.color.set(col);M.L.c.set(col);
-    const act=ch==='seals'&&!ok;const pulse=.5+.5*Math.sin(G.t*3+i);M.em.emissiveIntensity=STORY.ch<2?.25:act||anchor?1.6+pulse:1.2;M.rm.opacity=STORY.ch<2?.12:.45+.3*pulse;M.L.I=STORY.ch<2?0:act||anchor?9:5;
-    M.cr.rotation.y+=dt*(act?1.6:.4);M.cr.position.y=6.1+Math.sin(G.t*1.6+i)*.18;M.r1.rotation.z+=dt*.6;M.r2.rotation.z-=dt*.45;
+    const col=anchor?0xb04aff:ok||STORY.ch>2?0x6fe8ff:STORY.ch<2?0x9a8a8a:0xff2a4a;M.col.set(col);M.L.c.set(col);
+    const act=ch==='seals'&&!ok;const pulse=.5+.5*Math.sin(G.t*3+i);const ek=STORY.ch<2?.25:act||anchor?1.6+pulse:1.2,rk=STORY.ch<2?.15:.55+.35*pulse;M.L.I=STORY.ch<2?0:act||anchor?9:5;
+    M.ry+=dt*(act?1.6:.4);M.r1+=dt*.6;M.r2-=dt*.45;
+    setInst(SEALI.cr,i,s.x,s.h+6.1+Math.sin(G.t*1.6+i)*.18,s.z,1,1.5,1,M.ry);SEALI.cr.setColorAt(i,icol.copy(M.col).multiplyScalar(ek));
+    setInst(SEALI.rr,i*2,s.x,s.h+2.2,s.z,1,1,1,0,Math.PI/2,M.r1);setInst(SEALI.rr,i*2+1,s.x,s.h+3.6,s.z,.92,.92,.92,0,Math.PI/2,M.r2);SEALI.rr.setColorAt(i*2,icol.copy(M.col).multiplyScalar(rk));SEALI.rr.setColorAt(i*2+1,icol);
+    SEALI.cr.instanceMatrix.needsUpdate=SEALI.rr.instanceMatrix.needsUpdate=SEALI.cr.instanceColor.needsUpdate=SEALI.rr.instanceColor.needsUpdate=true;
     const ready=act&&SEAL_C[i].cleared;M.ring.visible=ready;
     if(ready){M.gm.uniforms.uT.value=G.t;const near=P.state!=='dead'&&Math.hypot(P.pos.x-s.x,P.pos.z-s.z)<3.6&&Math.abs(P.pos.y-s.h)<3;STORY.sealT[i]=near?STORY.sealT[i]+dt:Math.max(0,STORY.sealT[i]-dt);M.gm.uniforms.uFill.value=STORY.sealT[i]/1.4;
       if(!STORY.told['s'+i]&&Math.hypot(P.pos.x-s.x,P.pos.z-s.z)<20){STORY.told['s'+i]=1;floatText('Stand by the stone to restore it',V(s.x,s.h+5,s.z),true,'#ffe08a')}
@@ -2396,17 +2403,15 @@ function sealTick(dt){const ch=storyCh();SEALS.forEach((s,i)=>{const M=SEALM[i];
 const LANTS=[CASTLE,SHR[1],SHR[2],SHR[3],GATEC].map((t,i)=>{const d=V(t.x-TOWN.x,0,t.z-TOWN.z).normalize(),pp=V(-d.z,0,d.x);const x=TOWN.x+d.x*37+pp.x*3.4,z=TOWN.z+d.z*37+pp.z*3.4;return{x,z,h:terrainH(x,z),dx:d.x,dz:d.z,i}});
 const LANM=[];
 {const stoneM=new THREE.MeshStandardMaterial({color:0x8c8478,roughness:.92}),roofM=new THREE.MeshStandardMaterial({color:0x4a4038,roughness:.8});
-  const gBase=new THREE.CylinderGeometry(.52,.62,.32,8).translate(0,.16,0),gPil=new THREE.CylinderGeometry(.17,.21,1.15,8).translate(0,.32+.575,0),gPlat=new THREE.BoxGeometry(.9,.14,.9).translate(0,1.54,0),
-    gBox=new THREE.BoxGeometry(.6,.52,.6).translate(0,1.87,0),gRoof=new THREE.ConeGeometry(.78,.42,4).rotateY(Math.PI/4).translate(0,2.34,0),gFin=new THREE.SphereGeometry(.09,8,6).translate(0,2.6,0);
-  for(const L of LANTS){const g=new THREE.Group();g.position.set(L.x,L.h-.05,L.z);g.rotation.y=Math.atan2(L.dx,L.dz);
-    for(const[geo,m]of[[gBase,stoneM],[gPil,stoneM],[gPlat,stoneM],[gRoof,roofM],[gFin,roofM]]){const k=new THREE.Mesh(geo,m);k.castShadow=k.receiveShadow=true;g.add(k)}
-    const pm=new THREE.MeshStandardMaterial({color:0x2a1e14,emissive:0xffa24a,emissiveIntensity:2.2,roughness:.6});const bx=new THREE.Mesh(gBox,pm);g.add(bx);
-    const gm=teleMat();gm.uniforms.uHalf.value=Math.PI;gm.uniforms.uCol.value.set(0xffc06a);const ring=new THREE.Mesh(TELE_GEO,gm);ring.scale.setScalar(3.2);ring.position.y=.1;ring.visible=false;ring.renderOrder=4;g.add(ring);
-    VALE.add(g);addCyl(L.x,L.z,.45,L.h-1,L.h+2.5);
+  const parts=[[new THREE.CylinderGeometry(.52,.62,.32,8).translate(0,.16,0),stoneM],[new THREE.CylinderGeometry(.17,.21,1.15,8).translate(0,.32+.575,0),stoneM],[new THREE.BoxGeometry(.9,.14,.9).translate(0,1.54,0),stoneM],
+    [new THREE.ConeGeometry(.78,.42,4).rotateY(Math.PI/4).translate(0,2.34,0),roofM],[new THREE.SphereGeometry(.09,8,6).translate(0,2.6,0),roofM]];
+  for(const[geo,m]of parts){const im=new THREE.InstancedMesh(geo,m,LANTS.length);LANTS.forEach((L,i)=>setInst(im,i,L.x,L.h-.05,L.z,1,1,1,Math.atan2(L.dx,L.dz)));im.castShadow=im.receiveShadow=true;VALE.add(im)}
+  const pap=new THREE.InstancedMesh(new THREE.BoxGeometry(.6,.52,.6).translate(0,1.87,0),new THREE.MeshBasicMaterial({color:0xffffff}),LANTS.length);LANTS.forEach((L,i)=>{setInst(pap,i,L.x,L.h-.05,L.z,1,1,1,Math.atan2(L.dx,L.dz));pap.setColorAt(i,icol.setRGB(1,.6,.25))});VALE.add(pap);LANM.pap=pap;
+  for(const L of LANTS){const gm=teleMat();gm.uniforms.uHalf.value=Math.PI;gm.uniforms.uCol.value.set(0xffc06a);const ring=new THREE.Mesh(TELE_GEO,gm);ring.scale.setScalar(3.2);ring.position.set(L.x,L.h+.1,L.z);ring.visible=false;ring.renderOrder=4;VALE.add(ring);addCyl(L.x,L.z,.45,L.h-1,L.h+2.5);
     const lit=()=>storyCh()!=='lanterns'?1:sb(B_LAN+L.i)?1:Math.min(1,STORY.lanT[L.i]/4)*.6;
-    const S=lpStatic({p:V(L.x,L.h+1.9,L.z),col:0xffa04a,I:16,r:15,fl:9,ph:L.i*1.7,k:()=>lit()*(.3+.7*MOOD.nightK)});LANM.push({g,pm,ring,gm,lit,S})}}
+    const S=lpStatic({p:V(L.x,L.h+1.9,L.z),col:0xffa04a,I:16,r:15,fl:9,ph:L.i*1.7,k:()=>lit()*(.3+.7*MOOD.nightK)});LANM.push({ring,gm,lit,S})}}
 const LAN_C=LANTS.map(L=>storyCamp(L.x+L.dx*15,L.z+L.dz*15,['grunt','grunt','thrower'],15,()=>storyCh()==='lanterns'&&!sb(B_LAN+L.i)));
-function lanternTick(dt){const ch=storyCh();LANTS.forEach((L,i)=>{const M=LANM[i],lit=M.lit();M.pm.emissiveIntensity=lit*(1.2+2.8*MOOD.nightK)*(.92+.08*Math.sin(G.t*9+i));
+function lanternTick(dt){const ch=storyCh();LANTS.forEach((L,i)=>{const M=LANM[i],lit=M.lit(),k=Math.max(.12,lit*(1.2+2.8*MOOD.nightK)*(.92+.08*Math.sin(G.t*9+i)));LANM.pap.setColorAt(i,icol.setRGB(k,k*.6,k*.25));LANM.pap.instanceColor.needsUpdate=true;
     const act=ch==='lanterns'&&!sb(B_LAN+i);M.ring.visible=act;if(!act)return;M.gm.uniforms.uT.value=G.t;
     const near=P.state!=='dead'&&Math.hypot(P.pos.x-L.x,P.pos.z-L.z)<3.2&&Math.abs(P.pos.y-L.h)<2.5;STORY.lanT[i]=near?STORY.lanT[i]+dt:Math.max(0,STORY.lanT[i]-dt*.5);M.gm.uniforms.uFill.value=STORY.lanT[i]/4;
     if(near&&!STORY.told.lan){STORY.told.lan=1;floatText('Stay in the circle until the lantern catches',V(L.x,L.h+3,L.z),true,'#ffe08a')}
@@ -2432,7 +2437,7 @@ function riftTick(dt){const on=(STORY.ch===CH_COL&&!sb(B_TITAN))||(titanE.used&&
   RIFTX.portal.scale.setScalar(.2+.8*RIFTX.fade);RIFTX.portal.rotation.y+=dt*.12;RIFTX.beamM.opacity=.12+.08*Math.sin(G.t*2);RIFTX.crack.opacity=STORY.ch<2?.12:on?.75+.2*Math.sin(G.t*3):.35}
 /* mission beacon: a soft column of light over the current goal */
 const BEAM=new THREE.Mesh(GG.beam,new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));BEAM.scale.set(2.4,1,2.4);BEAM.visible=false;scene.add(BEAM);
-cmpAdd('<i style="background:#fff0b8;border-color:#fff0b8;box-shadow:0 0 6px #ffd27a"></i>','mk',0,()=>STORY.mk||P.pos);const storyMk=CMP[CMP.length-1];storyMk.hide=()=>!STORY.mk||!!REALM||G.mode!=='play';
+cmpAdd('<i style="background:#fff0b8;border-color:#fff0b8;box-shadow:0 0 6px #ffd27a"></i>','mk',0,()=>STORY.mk||P.pos);const storyMk=CMP[CMP.length-1];storyMk.hide=()=>!STORY.mk||G.mode!=='play';
 
 /* ---------- the Umbral Colossus ---------- */
 ET.titan={hp:140,spd:2.5,scale:4.4,range:6,half:Math.PI,wind:1,dmg:30,rim:0xc040ff,score:10000};
@@ -2588,8 +2593,8 @@ function titanDie(e){e.deadT=0;G.slowT=1.1;G.shake=1;banner('巨','The Umbral Co
   for(let i=0;i<4;i++)spawnOrb(V(e.pos.x+rnd(-8,8),e.y,e.pos.z+rnd(-8,8)));if(!sb(B_TITAN)){STORY.bits|=1<<B_TITAN;storySave(true)}}
 /* spawning hooks: bosses, elite lieutenants and the boss bar */
 function spawnHook(e,type,camp,i){if(type==='titan')titanOnSpawn(e);
-  if(type==='brute'&&camp&&camp.elite){const el=camp.elite;e.elite=el;e.def=Object.assign({},ET.brute,{scale:1.9,range:2.9,dmg:26,spd:2.8,rim:el.rim});e.max=Math.round(40*(1+.5*(NET.on?allyList().length:0)));e.hp=e.max;e.dmg=26;e.spd=2.8;
-    e.rig.root.scale.setScalar(1.9);e.mat.userData.U.uRim.value.set(el.rim).multiplyScalar(1.1);e.kat.userData.gm.color.set(el.rim);e.kat.userData.bl.material.emissive.set(el.rim);G.boss=e;$('boss').classList.remove('hide');
+  if(type==='brute'&&camp&&camp.elite){const el=camp.elite;e.elite=el;const sc=el.scale||1.9;e.def=Object.assign({},ET.brute,{scale:sc,range:2.9*sc/1.9,dmg:26,spd:2.8,rim:el.rim});e.max=Math.round((el.hp||40)*(1+.5*(NET.on?allyList().length:0)));e.hp=e.max;e.dmg=26;e.spd=2.8;
+    e.rig.root.scale.setScalar(sc);e.mat.userData.U.uRim.value.set(el.rim).multiplyScalar(1.1);e.kat.userData.gm.color.set(el.rim);e.kat.userData.bl.material.emissive.set(el.rim);G.boss=e;$('boss').classList.remove('hide');
     if(!e.mirror)banner('鬼',el.name)}else e.elite=null;
   if(G.boss===e)setBossName(e)}
 function setBossName(e){const nm=$('boss').querySelector('.nm');nm.innerHTML='';const t=e.type==='titan'?['Umbral Colossus','影の巨像']:e.elite?[e.elite.name,e.elite.k]:['Kage-Shōgun','影将軍'];
@@ -2622,14 +2627,256 @@ function storyPanel(){const el=$('storyP');if(!el)return;el.textContent='';const
 /* ---------- every frame ---------- */
 function v9Frame(rdt,dt){lpTick(rdt);{const hid=G.mode!=='play';if(DLG.hid!==hid){DLG.hid=hid;DLG.el.style.visibility=hid?'hidden':''}}if(G.mode==='play'||G.mode==='title'||G.mode==='dead')moodTick(rdt);
   if(!titanE.used){tHideTele();if(TTEL.spikes.length)spikesTick(dt);}
-  if(G.mode==='play'&&!REALM){riftTick(rdt);const m=STORY.mk;if(m){const d=Math.hypot(m.x-P.pos.x,m.z-P.pos.z);BEAM.visible=d>14;BEAM.position.set(m.x,m.y-1,m.z);BEAM.material.opacity=.1+.12*sstep(14,60,d)}else BEAM.visible=false}else{BEAM.visible=false;if(!REALM)riftTick(rdt)}
+  if(G.mode==='play'){if(!REALM)riftTick(rdt);const m=STORY.mk;if(m){const d=Math.hypot(m.x-P.pos.x,m.z-P.pos.z);BEAM.visible=d>14;BEAM.position.set(m.x,m.y-1,m.z);BEAM.material.opacity=.1+.12*sstep(14,60,d)}else BEAM.visible=false}else{BEAM.visible=false;if(!REALM)riftTick(rdt)}
   if(G.boss===titanE&&titanE.used){const PM=26*(1+.4*(NET.on?allyList().length:0));$('bossP').style.transform=`scaleX(${clamp((titanE.post||0)/PM,0,1).toFixed(3)})`}
   if(G.mode==='title'&&G.titleLbl!==1&&boot===2){G.titleLbl=1;$('bStart').textContent=storyStartLabel();$('bNew').style.display=storyHasSave()?'':'none'}
   if(G.mode!=='title')G.titleLbl=0}
 
+/* ================= v10: performance, the Drowned Deep, realm trials ================= */
+
+/* ---------- performance ---------- */
+/* a material shared by plain, instanced and skinned meshes makes the renderer rebuild its shader choice many times a frame: give each kind its own copy */
+const MATV=new Map(),KEEPM=new WeakSet();
+function matVariant(o){return(o.isInstancedMesh?'I':'')+(o.isInstancedMesh&&o.instanceColor?'C':'')+(o.isSkinnedMesh?'S':'')}
+function dedupeMaterials(root){const use=new Map();root.traverse(o=>{const m=o.material;if(!m||Array.isArray(m)||!(o.isMesh))return;if(!(m.isMeshStandardMaterial||m.isMeshBasicMaterial||m.isMeshLambertMaterial))return;
+    let e=use.get(m);if(!e){e=new Map();use.set(m,e)}const k=matVariant(o);if(!e.has(k))e.set(k,[]);e.get(k).push(o)});
+  let n=0;for(const[m,e]of use){if(e.size<2)continue;let best=null,bn=-1;for(const[k,L]of e)if(L.length>bn){bn=L.length;best=k}
+    for(const[k,L]of e){if(k===best)continue;const key=m.uuid+'|'+k;let c=MATV.get(key);if(!c){c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;c.userData=m.userData;MATV.set(key,c);KEEPM.add(c)}for(const o of L)o.material=c;n++}}return n}
+/* characters cast their shadow with the lighter model: the shadow looks the same and costs a third */
+function addShadowProxy(r,geo){if(!geo||r.shadowP||!r.mesh.parent)return null;const m=new THREE.SkinnedMesh(geo,r.mesh.material);m.bind(r.mesh.skeleton,r.mesh.bindMatrix.clone());m.position.copy(r.mesh.position);
+  m.frustumCulled=false;m.castShadow=true;m.receiveShadow=false;m.layers.set(1);r.mesh.parent.add(m);r.mesh.castShadow=false;r.shadowP=m;return m}
+key.shadow.camera.layers.enable(1);
+for(const c in HERO)addShadowProxy(HERO[c],GEO[c][1]);addShadowProxy(bossE.rig,GEO.ninja[1]);addShadowProxy(titanE.rig,GEO.knight[1]);
+/* effects that start hidden are compiled with the rest at load, so the first boss attack or beacon does not stall a frame */
+function warmFx(on){for(const o of[TTEL.sec,TTEL.line,TTEL.circ[0],TTEL.wave,TTEL.met[0],BEAM,SEALM[0].ring,LANM[0].ring,RIFTX.portal])if(o)o.visible=on;TTEL.spk.count=on?1:TTEL.spikes.length}
+/* resolution follows the frame rate in small steps before any effect is switched off */
+const DRS={acc:0,n:0,cool:5,cap:9,lastUp:-99};
+function drsTick(rdt){if(G.mode!=='play'||WARP.on||document.hidden){DRS.acc=DRS.n=0;return}DRS.cool-=rdt;DRS.acc+=rdt;DRS.n++;if(DRS.acc<1)return;const avg=DRS.acc/DRS.n;DRS.acc=DRS.n=0;if(DRS.cool>0)return;
+  const top=Math.min(DRS.cap,[PR0,Math.min(PR0,1.25),Math.min(PR0,1.05),Math.min(PR0,1.05),.9][perf.lvl]),lo=Math.max(.72,top*.75);let np=PR;
+  if(avg>1/50){np=Math.max(lo,PR-.08);if(G.t-DRS.lastUp<6)DRS.cap=Math.max(lo,PR-.02)}else if(avg<1/58.5&&PR<top){np=Math.min(top,PR+.04);DRS.lastUp=G.t}
+  if(Math.abs(np-PR)>.005){PR=Math.round(np*100)/100;renderer.setPixelRatio(PR);resize();DRS.cool=1.2}}
+let shF=0;function shadowThrottle(){if(perf.lvl>=2&&G.mode==='play'){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=(++shF&1)===0}else renderer.shadowMap.autoUpdate=true}
+
+/* ---------- the Drowned Deep ---------- */
+const CLAMG=new THREE.SphereGeometry(1,18,8,0,TAU,0,Math.PI/2),PEARLG=new THREE.SphereGeometry(1,16,12);
+const KELPG=(()=>{const g=new THREE.PlaneGeometry(.55,1,1,12).translate(0,.5,0),p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),a=y*2.6,x=p.getX(i)*(1-y*.35);p.setXYZ(i,x*Math.cos(a),y,x*Math.sin(a))}g.computeVertexNormals();return g})();
+const FISHG=(()=>{const b=new THREE.ConeGeometry(.15,.62,6).rotateX(Math.PI/2);const t=new THREE.ConeGeometry(.13,.22,4).rotateX(-Math.PI/2).translate(0,0,-.38);const g=new THREE.BufferGeometry();
+  const pa=[...b.toNonIndexed().attributes.position.array,...t.toNonIndexed().attributes.position.array];g.setAttribute('position',new THREE.Float32BufferAttribute(pa,3));g.computeVertexNormals();return g})();
+const JELLYG=new THREE.SphereGeometry(.7,14,7,0,TAU,0,Math.PI*.55);
+RM.kelp=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62,side:THREE.DoubleSide});
+RM.kelp.onBeforeCompile=s=>{s.uniforms.uWT=WU2;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uWT;').replace('#include <begin_vertex>',`#include <begin_vertex>
+  #ifdef USE_INSTANCING
+  float kph=instanceMatrix[3].x*.31+instanceMatrix[3].z*.17;
+  #else
+  float kph=0.;
+  #endif
+  float kh=position.y;transformed.x+=sin(uWT*1.1+kph+kh*2.2)*kh*kh*1.1;transformed.z+=cos(uWT*.8+kph*1.7+kh*1.6)*kh*kh*.8;`)};RM.kelp.customProgramCacheKey=()=>'kelp1';
+RM.coral=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.75,metalness:0,flatShading:true});
+RM.coral.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.24;')};RM.coral.customProgramCacheKey=()=>'coral1';
+RM.fish=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.55,roughness:.3});
+RM.jelly=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+RM.surf=procMat('surf1',`vec2 sp=vLP.xz*.03+vec2(uWT*.018,uWT*.011);float n=lf(sp*2.)*.6+lf(sp*5.3+vec2(uWT*.04,0.))*.4;diffuseColor.rgb=mix(vec3(.03,.26,.3),vec3(.5,1.,.95),smoothstep(.46,.82,n));`,{side:THREE.DoubleSide,fog:false,transparent:true,opacity:.92,depthWrite:false});
+RM.shaft=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{uT:WU2},
+  vertexShader:`varying vec2 vUv;varying float vF;void main(){vUv=uv;vec4 p=vec4(position,1.);
+    #ifdef USE_INSTANCING
+    p=instanceMatrix*p;
+    #endif
+    vec4 mv=modelViewMatrix*p;vF=clamp(-mv.z/90.,0.,1.);gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform float uT;varying vec2 vUv;varying float vF;void main(){float a=smoothstep(0.,.45,vUv.y)*(1.-smoothstep(.8,1.,vUv.y));a*=.5+.5*sin(vUv.x*TAU_*3.+uT*.6);a*=(1.-vF)*.13;gl_FragColor=vec4(vec3(.55,1.,.95)*a,a);}`.replace('TAU_','6.2832')});
+RM.aStone=suv(new THREE.MeshStandardMaterial({map:TX.bricks,normalMap:TX.bricksN,color:0x7a9c98,roughness:.84}),2.4);
+RM.shell=new THREE.MeshStandardMaterial({color:0xd8cce0,roughness:.32,metalness:.3,side:THREE.DoubleSide});
+RM.pearl=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffd8f0,emissiveIntensity:1.6,roughness:.12,metalness:.2});
+RM.vent=new THREE.MeshStandardMaterial({color:0x200804,emissive:0xff5a10,emissiveIntensity:2.4,roughness:.3,flatShading:true});
+RM.ring=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
+const SHAFTG=new THREE.CylinderGeometry(2.4,6.5,80,14,1,true).translate(0,40,0);
+
+REALMS.abyss={name:'The Drowned Deep',glyph:'海',hex:0x2ad8c8,seed:5151,rim:0x2affd0,voidY:-60,under:true,
+  atmos:atmos({uZen:[.004,.05,.09],uHor:[.03,.22,.27],uWarm:[.1,.42,.48],uHalo:[.35,.8,.8],uDisc:[1.6,2.4,2.4],uGnd:[.01,.07,.09],uCl0:[.02,.12,.15],uCl1:[.05,.25,.3],uCov:[.5,.7,0],uMoonK:0,uAur:0,uStar:0,
+    fog:[.025,.19,.22],fogD:.0125,hemiS:lin(0x5ad8e0),hemiG:lin(0x0c3038),hemiI:.95,keyC:lin(0xa8f4ff),keyI:1.9,env:.55,exp:1.12,
+    lt:[[.55,.85,.7],[.85,.82,.72],[.6,.72,.74],[.95,.92,.82],[.62,.78,.8],[1,1,1]],lava:[-99,0],g0:[.01,.06,.05],g1:[.06,.32,.24],leafC:lin(0x2a8a7a),barkC:lin(0x4a5a58),spirC:lin(0x70ffe8),spirE:lin(0x10d0ff),spirI:1.4,snow:0,flow:0,
+    grade:{sat:1.12,con:1.08,sh:[.85,1,1.1],hi:[.95,1.05,1.06],vig:.46,bloom:.85,thr:1.0}}),
+  weather:{fall:-.16,sway:.5,col:[.7,.95,1],col2:[.4,1,.9],mix:.12,size:.05,op:.6,n:1100},leaf:[0,0,0,0,1,0,0],
+  treeCol:t=>new THREE.Color(1,1,1),
+  layout(R){R.base=(x,z)=>{let h=(fbm(x/80+11,z/80-7)-.5)*16+(fbm(x/22+3,z/22+9)-.5)*4+4;h+=Math.sin(x*.09+fbm(x/40,z/40)*4)*.9;
+      const tr=Math.abs(fbm(x/120-3,z/120+5,3)-.5);h=lerp(h,-16,sstep(.05,.015,tr));const r=Math.hypot(x,z);h+=sstep(190,285,r)*(60+fbm(x/40,z/40)*90);return h};
+    R.pads=[{x:0,z:165,r:12,cob:2,spawn:1},{x:0,z:-110,r:30,cob:5},{x:-120,z:30,r:9,cob:0},{x:118,z:-15,r:9,cob:0,h:-14,b:22},{x:-80,z:-70,r:6,cob:0},{x:95,z:105,r:10,cob:2},{x:-115,z:120,r:9,cob:2},{x:60,z:30,r:8,cob:1}];
+    for(const p of R.pads)if(p.h==null)p.h=Math.max(1,R.base(p.x,p.z));
+    R.h=(x,z)=>{let h=R.base(x,z);for(const p of R.pads){const d=Math.hypot(x-p.x,z-p.z),b=p.b||18;if(d<p.r+b)h=lerp(h,p.h,sstep(p.r+b,p.r,d))}return h}},
+  rule(R,x,z,h,up,n1,o){let g=0,d=.2,r=0,s=2,cb=0;const sg=sstep(.5,.62,fbm(x/35+4,z/35-6,3));g+=sg*1.6;s-=sg*.8;d+=sstep(.55,.7,vnoise(x/9,z/9))*.6;
+    r+=sstep(.86,.7,up)*7+sstep(-6,-14,h)*2;
+    for(const p of R.pads){const dd=Math.hypot(x-p.x,z-p.z);if(dd<p.r&&p.cob){const k=sstep(p.r,p.r-4,dd);cb+=k*p.cob*sstep(.4,.62,vnoise(x/2.3,z/2.3));s-=k}}
+    o.w[0]=Math.max(0,g);o.w[1]=d;o.w[2]=r;o.w[3]=Math.max(0,s);o.w[4]=cb;o.w[5]=0;const k=.84+.3*n1;o.c[0]=k*.95;o.c[1]=k;o.c[2]=k*1.02;o.gm=sg*2.2*sstep(.88,.94,up)},
+  dress(R){const rr=R.rng,P0=R.pads,A=R.ab={vents:[],bub:0};
+    const surf=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000,1,1).rotateX(Math.PI/2),RM.surf);surf.position.y=64;surf.renderOrder=-1;R.group.add(surf);
+    /* rock pillars; the tallest holds a pearl */
+    const sp=[{x:P0[4].x,z:P0[4].z,h:24,w:3.4}];let t=0;while(sp.length<22&&t<900){t++;const x=rr(-200,200),z=rr(-200,200);if(Math.hypot(x,z)>200)continue;
+      if(P0.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+12)||sp.some(s=>Math.hypot(x-s.x,z-s.z)<26))continue;sp.push({x,z,h:rr(9,22),w:rr(2,3.4)})}
+    rspires(R,sp,RM.obs);R.spires=sp;
+    /* the sunken temple */
+    {const T=P0[1],x=T.x,z=T.z,h=T.h,S=RM.aStone;rbox(R,x-25,x+25,z-25,z+25,h-2,h+.35,S);
+      rbox(R,x-12,x+12,z-17,z-15.6,h,h+9,S);rbox(R,x-13.4,x-12,z-17,z+9.4,h,h+9,S);rbox(R,x+12,x+13.4,z-17,z+9.4,h,h+9,S);
+      rbox(R,x-13.4,x-3.6,z+8,z+9.4,h,h+9,S);rbox(R,x+3.6,x+13.4,z+8,z+9.4,h,h+9,S);rbox(R,x-3.6,x+3.6,z+8,z+9.4,h+7.2,h+9,S);
+      const gm=rbox(R,x-3.6,x+3.6,z+8.25,z+9.15,h,h+7.2,S);R.tgate={m:gm,box:BOXES[BOXES.length-1],h,y0:gm.position.y,o:0};
+      const ci=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1.15,1,12).translate(0,.5,0),S,12);for(let k=0;k<12;k++){const a=k/12*TAU+.26,cx=x+Math.sin(a)*20,cz=z+Math.cos(a)*20,hh=k%4===1?rr(3,5):rr(8,12);
+        setInst(ci,k,cx,h,cz,1,hh,1,rr(0,TAU));ci.setColorAt(k,icol.setRGB(1,1,1));addCyl(cx,cz,1.1,h,h+hh);if(hh>7)addGP(cx,h+hh,cz)}ci.castShadow=ci.receiveShadow=true;R.group.add(ci);
+      rcyl(R,1.1,1.35,1.4,12,x,h+.35,z+15,S);R.seal={x,z:z+15,y:h+1.75};R.sock=[-1,0,1].map(k=>{const m=new THREE.Mesh(PEARLG,new THREE.MeshStandardMaterial({color:0x223038,emissive:0xffd8f0,emissiveIntensity:0,roughness:.2}));m.scale.setScalar(.22);m.position.set(x+k*.55,h+1.9,z+15+.5);R.group.add(m);return m});
+      R.court={x,z:z-4,y:h+.35}}
+    /* giant clams with moon pearls */
+    const clam=(x,z,y,s)=>{const g=new THREE.Group();g.position.set(x,y,z);const lo=new THREE.Mesh(CLAMG,RM.shell);lo.scale.set(s*1.4,s*.5,s*1.4);lo.rotation.x=Math.PI;lo.position.y=.3*s;g.add(lo);
+      const up=new THREE.Group();up.position.set(0,.3*s,-s*1.35);const um=new THREE.Mesh(CLAMG,RM.shell);um.scale.set(s*1.4,s*.55,s*1.4);um.position.z=s*1.35;up.add(um);g.add(up);
+      const pe=new THREE.Mesh(PEARLG,RM.pearl);pe.position.y=s*.55;pe.scale.setScalar(s*.42);g.add(pe);R.group.add(g);addCyl(x,z,s*1.1,y-1,y+.4*s);return{g,up,pe,x,y,z,s,open:0}};
+    const top=sp[0].top;R.clams=[clam(P0[2].x+2,P0[2].z,P0[2].h,1.6),clam(P0[3].x,P0[3].z,P0[3].h,1.6),clam(sp[0].x,sp[0].z,top,1.1)];
+    /* kelp forests */
+    {const KN=460,km=new THREE.InstancedMesh(KELPG,RM.kelp,KN);let k=0;const cl=[[P0[2].x,P0[2].z,44,140]];for(let i=0;i<6;i++)cl.push([rr(-170,170),rr(-170,170),rr(18,30),rr(30,55)]);
+      for(const[cx,cz,cr,n]of cl)for(let i=0;i<n&&k<KN;i++){const a=rr(0,TAU),r=Math.sqrt(rr(0,1))*cr,x=cx+Math.sin(a)*r,z=cz+Math.cos(a)*r;if(Math.hypot(x,z)>205||P0.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+2))continue;const h=terrainH(x,z);
+        setInst(km,k,x,h-.2,z,rr(.7,1.3),rr(6,15),1,rr(0,TAU));km.setColorAt(k,icol.setHSL(rr(.16,.3),rr(.4,.6),rr(.2,.34)));k++}km.count=k;R.group.add(km)}
+    /* coral */
+    {const shapes=[lumpy(new THREE.IcosahedronGeometry(1,2),31,1.6,(v,d)=>{v.multiplyScalar(d);v.y*=.7}),lumpy(new THREE.CylinderGeometry(1,1,.12,16,1).rotateX(Math.PI/2).translate(0,.9,0),37,1.4,(v,d)=>{v.x*=d;v.y*=d}),
+      lumpy(new THREE.CylinderGeometry(.18,.24,1,7,3).translate(0,.5,0),43,.6,(v,d)=>{v.x*=d;v.z*=d})];
+      shapes.forEach((geo,si)=>{const N=si===2?220:130,im=new THREE.InstancedMesh(geo,RM.coral,N);let k=0,tries=0;while(k<N&&tries<N*8){tries++;const x=rr(-190,190),z=rr(-190,190);if(Math.hypot(x,z)>195||P0.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+2))continue;
+          const h=terrainH(x,z);if(h<-12&&si!==2)continue;const sc=si===0?rr(.6,1.9):si===1?rr(.7,1.6):rr(.8,1.8);setInst(im,k,x,h-.15,z,sc,sc*(si===2?rr(1,2.2):1),sc,rr(0,TAU));
+          const hue=[rr(.9,1.02),rr(.03,.1),rr(.55,.78),rr(.12,.16)][Math.floor(rr(0,4))]%1;im.setColorAt(k,icol.setHSL(hue,rr(.55,.85),rr(.42,.6)));k++}im.count=k;im.castShadow=si===0;im.receiveShadow=true;R.group.add(im)})}
+    /* fish and jellyfish */
+    A.fish=new THREE.InstancedMesh(FISHG,RM.fish,128);A.fish.frustumCulled=false;A.schools=[];for(let i=0;i<4;i++){const c=[[.6,.75,.85],[1,.55,.2],[.95,.85,.4],[.5,.9,.8]][i];A.schools.push({cx:rr(-120,120),cz:rr(-120,120),R0:rr(25,60),w:rr(.04,.08)*(i%2?1:-1),y:rr(6,16),ph:rr(0,TAU)});
+      for(let k=0;k<32;k++)A.fish.setColorAt(i*32+k,icol.setRGB(c[0]*rr(.85,1.1),c[1]*rr(.85,1.1),c[2]*rr(.85,1.1)))}R.group.add(A.fish);
+    A.jelly=new THREE.InstancedMesh(JELLYG,RM.jelly,40);A.jelly.frustumCulled=false;A.jl=[];for(let i=0;i<40;i++){A.jl.push({x:rr(-180,180),z:rr(-180,180),y:rr(4,30),s:rr(.6,1.4),ph:rr(0,TAU),v:rr(.3,.8)});const c=[[1,.4,.9],[.6,.5,1],[.3,1,.95]][i%3];A.jelly.setColorAt(i,icol.setRGB(c[0],c[1],c[2]))}R.group.add(A.jelly);
+    A.shafts=new THREE.InstancedMesh(SHAFTG,RM.shaft,7);A.shafts.frustumCulled=false;R.group.add(A.shafts);
+    for(let i=0;i<9;i++){const x=rr(-170,170),z=rr(-170,170);A.vents.push({x,z,y:terrainH(x,z)})}
+    /* camps and relics: a high pillar, a guarded reef and the back of the temple */
+    R.camps=[campOf(P0[5].x,P0[5].z,['grunt','grunt','thrower']),campOf(P0[6].x,P0[6].z,['grunt','brute','grunt']),campOf(P0[7].x,P0[7].z,['grunt','thrower','grunt','grunt'],0)];
+    makeRelic(R,sp[1].x,sp[1].top,sp[1].z,0x9ffff0,-1,false);makeRelic(R,P0[7].x,P0[7].h,P0[7].z,0x9ffff0,2);makeRelic(R,P0[1].x,P0[1].h+.35,P0[1].z-21,0x9ffff0);
+    rrocks(R,150,(x,z)=>{const h=terrainH(x,z);if(R.pads.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+3))return 0;return R.rng()<.85?R.rng(.4,1.6):R.rng(1.8,3.4)},[.5,.6,.6]);
+    R.trees=[];R.hard=(x,z)=>Math.hypot(x-P0[1].x,z-P0[1].z)<25;R.spawn=P0[0]}};
+function abyssTick(dt){const R=REALM,A=R&&R.ab;if(!A)return;const t=G.t;
+  A.schools.forEach((s,i)=>{const a0=s.ph+t*s.w,cx=s.cx+Math.sin(a0)*s.R0,cz=s.cz+Math.cos(a0)*s.R0,cy=terrainH(cx,cz)+s.y+Math.sin(t*.3+i)*2,dir=Math.atan2(Math.cos(a0),-Math.sin(a0))+(s.w<0?Math.PI:0);
+    for(let k=0;k<32;k++){const a=k*2.4+t*1.4,rad=1.6+(k%5)*.55,x=cx+Math.sin(a)*rad*.6+Math.sin(dir)*((k%7)-3)*.5,z=cz+Math.cos(a)*rad*.6+Math.cos(dir)*((k%7)-3)*.5,y=cy+Math.sin(a*1.7+k)*1.1;setInst(A.fish,i*32+k,x,y,z,1,1,1,dir+Math.sin(t*6+k)*.15)}});
+  A.fish.instanceMatrix.needsUpdate=true;
+  A.jl.forEach((j,i)=>{j.y+=dt*j.v*(.6+.4*Math.sin(t*1.8+j.ph));if(j.y>40)j.y=3;const p=.5+.5*Math.sin(t*2.2+j.ph),g=terrainH(j.x,j.z);setInst(A.jelly,i,j.x+Math.sin(t*.3+j.ph)*2,g+j.y,j.z,j.s*(1+.16*p),j.s*(1-.12*p),j.s*(1+.16*p),t*.2+j.ph)});A.jelly.instanceMatrix.needsUpdate=true;
+  for(let i=0;i<7;i++){const a=i/7*TAU+t*.015,d=18+(i%3)*17;setInst(A.shafts,i,P.pos.x+Math.sin(a)*d,terrainH(P.pos.x,P.pos.z)-6,P.pos.z+Math.cos(a)*d,1+(i%2)*.4,1,1+(i%2)*.4,0,-.12,.18)}A.shafts.instanceMatrix.needsUpdate=true;
+  A.bub-=dt;if(A.bub<=0){A.bub=.08;const v=A.vents[Math.floor(Math.random()*A.vents.length)];glows.emit(v.x+rnd(-.4,.4),v.y+.3,v.z+rnd(-.4,.4),rnd(-.2,.2),rnd(1.6,3),rnd(-.2,.2),3.2,.14,.01,.7,.95,1)}
+  if(Math.random()<.35&&P.state!=='dead')glows.emit(P.pos.x+rnd(-.2,.2),P.pos.y+1.6,P.pos.z+rnd(-.2,.2),rnd(-.2,.2),rnd(1,2),rnd(-.2,.2),1.8,.08,.01,.8,.95,1)}
+function uwStroke(){if(P.gr)return true;if(G.t<(P.strokeT||0))return true;P.strokeT=G.t+.2;P.state='free';P.glide=false;P.plunge=false;P.vel.y=Math.min(7,Math.max(P.vel.y,0)+4.4);
+  const[dir,im]=moveDir();if(im>.2){P.vel.x+=dir.x*2.2;P.vel.z+=dir.z*2.2}tone('sine',260,420,.25,.06);for(let i=0;i<5;i++)glows.emit(P.pos.x+rnd(-.3,.3),P.pos.y+.6,P.pos.z+rnd(-.3,.3),rnd(-.5,.5),rnd(.5,1.5),rnd(-.5,.5),1.2,.1,.02,.8,.95,1);
+  if(!G.toldSw){G.toldSw=1;floatText('Underwater · tap 泳 to swim up',V(P.pos.x,P.pos.y+2.4,P.pos.z),true,'#bff6ff')}return true}
+
+/* ---------- realm trials: a big mission behind every gate ---------- */
+const TRIAL_IDS=['ember','frost','sky','abyss'];
+const TRIALS={
+  ember:{name:'The Forge of Cinders',k:'炎',stages:['vents','guardian'],guard:{name:'Gorrath, Forge Warden',k:'炉守',rim:0xff6a1a,scale:2.3,hp:60},gp:R=>R.pads[1]},
+  frost:{name:'The Frozen Watch',k:'氷',stages:['ice','hold','guardian'],guard:{name:'Yukime, Frost Warden',k:'雪女',rim:0x7fd8ff,scale:2.2,hp:55},gp:R=>({x:R.pads[5].x+11,z:R.pads[5].z})},
+  sky:{name:'Race the Winds',k:'天',stages:['rings','guardian'],guard:{name:'Raigō, Storm Herald',k:'雷鳴',rim:0xffd27a,scale:2.2,hp:55},gp:R=>R.isl[4]||R.isl[1]},
+  abyss:{name:'The Sunken Temple',k:'海',stages:['pearls','gate','guardian'],guard:{name:'Umibōzu, Drowned Warden',k:'海坊主',rim:0x2affd0,scale:2.6,hp:70},gp:R=>R.court}};
+const STAGE_NAME={vents:'Quench the lava vents',ice:'Free the frozen sentinels',hold:'Hold the watchtower',rings:'Ride the wind rings',pearls:'Gather the moon pearls',gate:'Open the temple gate',guardian:'Defeat the guardian'};
+const TR={id:null,R:null,objs:[],hold:0,ring:0,timer:0,wind:null,gc:null,waves:[],guards:[]};
+function trialState(id){const r=RS[id]||(RS[id]={got:[false,false,false],done:false});return r.tr||(r.tr={s:0,m:0,done:false})}
+function trialStage(id){const T=TRIALS[id];if(!T)return null;const st=trialState(id);return st.done?null:T.stages[st.s]}
+function trialsDone(){return TRIAL_IDS.filter(id=>RS[id]&&RS[id].tr&&RS[id].tr.done).length}
+function trialPack(){const o={};for(const id of TRIAL_IDS){const r=RS[id];if(r&&r.tr)o[id]=[r.tr.s,r.tr.m,r.tr.done?1:0]}return o}
+function trialMerge(q){if(!q)return;for(const id in q){if(!TRIALS[id])continue;const v=q[id],st=trialState(id);if(st.done)continue;
+  if(v[2]){st.done=true;st.s=TRIALS[id].stages.length;st.m=0}else if(v[0]>st.s){st.s=v[0];st.m=v[1]}else if(v[0]===st.s)st.m|=v[1];else continue;if(TR.id===id)trialApply()}}
+const tbit=(i)=>(trialState(TR.id).m>>i)&1;
+function trialTitle(id){const T=TRIALS[id];if(!T)return'';const st=trialState(id);return st.done?'trial complete':`${T.name}`}
+function trialHint(id){const st=trialState(id);return st.done?'Trial complete. Hunt the relics or take the violet gate home.':'Follow the gold beam to your trial. The violet gate leads home.'}
+function stageText(id){const s=trialStage(id),T=TRIALS[id];switch(s){
+  case 'vents':return`Quench the lava vents <b>${cntT(3)}/3</b>`;case 'ice':return`Free the frozen sentinels <b>${cntT(4)}/4</b>`;
+  case 'hold':return`Hold the watchtower <b>${Math.floor(TR.hold)}/40</b>`;case 'rings':return TR.ring?`Wind rings <b>${TR.ring}/8</b> · ${Math.ceil(TR.timer)}s`:'Ride the wind rings <b>0/8</b>';
+  case 'pearls':return`Gather the moon pearls <b>${cntT(3)}/3</b>`;case 'gate':return'Open the <b>temple gate</b>';case 'guardian':return`Defeat <b>${T.guard.name}</b>`}return''}
+function cntT(n){let k=0;for(let i=0;i<n;i++)k+=tbit(i);return k}
+function trialObjective(){const R=REALM;if(!R)return'';const id=R.id;if(TRIALS[id]&&!trialState(id).done)return`${R.name} · ${stageText(id)}`;
+  const k=RS[id].got.filter(Boolean).length;return k<3?`${R.name} · relics <b>${k}/3</b>`:`${R.name} restored · <b>gate home</b>`}
+function trialAdvance(){const id=TR.id,T=TRIALS[id],st=trialState(id);st.s++;st.m=0;TR.hold=0;TR.ring=0;TR.timer=0;TR.wind=null;
+  if(st.s>=T.stages.length){st.done=true;banner(T.k,`${T.name} · trial complete`);SFX.relic();SFX.wave();P.hp=100;addUlt(60);floatText('Trial complete',V(P.pos.x,P.pos.y+2.6,P.pos.z),true,'#ffe08a')}
+  else{banner(T.k,STAGE_NAME[T.stages[st.s]]);SFX.cleanse();P.hp=Math.min(100,P.hp+30);addUlt(25)}storySave(true);trialApply()}
+function trialSet(i){const st=trialState(TR.id);if((st.m>>i)&1)return false;st.m|=1<<i;storySave(true);return true}
+function trialMark(){const id=TR.id,s=trialStage(id),R=TR.R;if(!s||!R)return null;const near=L=>{let b=null,bd=1e9;for(const o of L){if(o.gone)continue;const d=Math.hypot(o.x-P.pos.x,o.z-P.pos.z);if(d<bd){bd=d;b=o}}return b?V(b.x,b.y,b.z):null};
+  switch(s){case 'vents':case 'ice':return near(TR.objs);case 'hold':return V(TR.zone.x,TR.zone.y,TR.zone.z);case 'rings':{const r=TR.rings[TR.ring];return r?V(r.x,r.y,r.z):null}
+    case 'pearls':return near(R.clams.map((c,i)=>({x:c.x,y:c.y,z:c.z,gone:!!tbit(i)})));case 'gate':return V(R.seal.x,R.seal.y,R.seal.z);case 'guardian':{const g=TR.gc;return V(g.x,terrainH(g.x,g.z),g.z)}}return null}
+function lpRealm(o){o.c=new THREE.Color(o.col);LP.realm.push(o);return o}
+function trialBuild(R){const id=R.id,T=TRIALS[id];TR.id=id;TR.R=R;TR.objs=[];TR.hold=0;TR.ring=0;TR.timer=0;TR.wind=null;TR.waves=[];TR.guards=[];LP.realm=[];G.uw=!!R.def.under;TERR.U.uCaus.value=R.def.under?1:0;
+  if(!T)return;trialState(id);
+  const gp=T.gp(R);const gc=campOf(gp.x,gp.z,['brute','grunt','thrower'],0);Object.assign(gc,{ar:30,elite:T.guard,story:true,need:()=>trialStage(id)==='guardian'});R.camps.push(gc);TR.gc=gc;
+  const brk=(x,y,z,r,hp,i,show,hide)=>{const o={x,y,z,r,hp,max:hp,i,show,hide,gone:false,fl:0};TR.objs.push(o);return o};
+  if(id==='ember'){[2,3,4].forEach((pi,i)=>{const p=R.pads[pi],x=p.x+4,z=p.z-3,h=terrainH(x,z);rcyl(R,.9,2.6,2.2,12,x,h-.4,z,RM.basalt);const core=new THREE.Mesh(GG.gem,RM.vent);core.position.set(x,h+2.4,z);core.scale.set(1.5,1.9,1.5);R.group.add(core);
+      const tm=teleMat();tm.uniforms.uCol.value.set(0xff6a1a);tm.uniforms.uHalf.value=Math.PI;const tele=new THREE.Mesh(TELE_GEO,tm);tele.position.set(x,h+.1,z);tele.scale.setScalar(3.6);tele.visible=false;tele.renderOrder=4;R.group.add(tele);
+      const o=brk(x,h+2.4,z,1.8,8,i,null,()=>{core.visible=false});o.core=core;o.tele=tele;o.cyc=rnd(0,3);o.L=lpRealm({p:V(x,h+3,z),col:0xff6a1a,I:12,r:14,fl:5,ph:i,k:()=>o.gone?0:1})})}
+  if(id==='frost'){const P0=R.pads,pts=[[P0[3].x+3,P0[3].z+3],[P0[4].x+3,P0[4].z-3],[P0[2].x+7,P0[2].z+5],[R.lake.x+30,R.lake.z]];
+    pts.forEach(([x,z],i)=>{const h=i===3?0:terrainH(x,z);const m=new THREE.Mesh(GG.xtal,RM.crystal);m.scale.set(2.2,3.6,2.2);m.position.set(x,h-.3,z);m.castShadow=true;R.group.add(m);addCyl(x,z,1.9,h-1,h+2.8);
+      const sp=new THREE.Sprite(addMat(dotTex,0x9fe8ff,.9));sp.scale.setScalar(1.6);sp.position.set(x,h+1.4,z);R.group.add(sp);
+      const o=brk(x,h+1.4,z,2.2,7,i,null,()=>{m.visible=false;sp.visible=false;removeCyl(x,z)});o.m=m;o.sp=sp;
+      if(i>=2){const c=campOf(x+6,z+5,['grunt','thrower','grunt'],0);Object.assign(c,{ar:24,story:true,need:()=>trialStage(id)==='ice'&&!tbit(i)});R.camps.push(c)}});
+    const tw=P0[1];TR.zone={x:tw.x,y:tw.h,z:tw.z,r0:5.4,r1:12};const zm=teleMat();zm.uniforms.uCol.value.set(0xffd27a);zm.uniforms.uHalf.value=Math.PI;TR.zoneM=new THREE.Mesh(TELE_GEO,zm);TR.zoneM.scale.setScalar(12);TR.zoneM.position.set(tw.x,tw.h+.12,tw.z);TR.zoneM.renderOrder=4;TR.zoneM.visible=false;R.group.add(TR.zoneM);
+    [['grunt','grunt','thrower'],['grunt','brute','grunt'],['grunt','thrower','grunt','grunt']].forEach((comp,k)=>{const a=k/3*TAU+.4,c=campOf(tw.x+Math.sin(a)*24,tw.z+Math.cos(a)*24,comp,0);Object.assign(c,{ar:60,story:true,need:()=>trialStage(id)==='hold'&&TR.hold>=k*12});R.camps.push(c);TR.waves.push(c)})}
+  if(id==='sky'){const I=R.isl,pd=R.pads,route=[pd[0].i,pd[6].i,pd[3-1].i,4,pd[3].i,6,pd[1].i,pd[0].i].map(i=>I[Math.min(i,I.length-1)]);TR.rings=[];
+    for(let k=0;k<8;k++){const A0=route[k],B=route[Math.min(k+1,7)];let x,z;if(k<7&&A0!==B){const d=Math.hypot(B.x-A0.x,B.z-A0.z),ux=(B.x-A0.x)/d,uz=(B.z-A0.z)/d;x=A0.x+ux*(A0.r-7);z=A0.z+uz*(A0.r-7)}else{x=A0.x;z=A0.z-8}
+      const y=R.hx(x,z)+2.6+(k%3===2?2.6:0);const nx=route[Math.min(k+1,7)],ld=Math.hypot(nx.x-x,nx.z-z)||1;
+      TR.rings.push({x,y,z,yaw:Math.atan2(nx.x-x,nx.z-z),to:k<7?V(nx.x-(nx.x-x)/ld*nx.r*.4,0,nx.z-(nx.z-z)/ld*nx.r*.4):null})}
+    for(const r of TR.rings)if(r.to)r.to.y=R.hx(r.to.x,r.to.z)+1.4;
+    TR.ringM=new THREE.InstancedMesh(new THREE.TorusGeometry(3.4,.26,8,40),RM.ring,8);TR.ringM.frustumCulled=false;for(let k=0;k<8;k++)TR.ringM.setColorAt(k,icol.setRGB(1,.8,.4));R.group.add(TR.ringM);
+    TR.ringS=TR.rings.map(r=>{const sp=new THREE.Sprite(addMat(dotTex,0xffd27a,.55));sp.position.set(r.x,r.y,r.z);sp.scale.setScalar(5);R.group.add(sp);return sp})}
+  if(id==='abyss'){R.clams.forEach((c,i)=>{if(i<2){const p=[R.pads[2],R.pads[3]][i],cc=campOf(p.x+6,p.z+6,i?['grunt','brute','thrower']:['grunt','thrower','grunt'],0);Object.assign(cc,{ar:24,story:true,need:()=>trialStage(id)==='pearls'&&!tbit(i)});R.camps.push(cc);TR.guards[i]=cc}
+      c.L=lpRealm({p:V(c.x,c.y+1,c.z),col:0xffd0f0,I:6,r:9,fl:2,ph:i,k:()=>tbit(i)||trialState(id).done||trialState(id).s>0?0:1})});
+    lpRealm({p:V(R.seal.x,R.seal.y+1,R.seal.z),col:0x2affd0,I:10,r:14,fl:2,ph:1,k:()=>trialStage(id)==='gate'?1:.3})}
+  trialApply()}
+function removeCyl(x,z){const i=CYLS.findIndex(c=>Math.abs(c.x-x)<.01&&Math.abs(c.z-z)<.01);if(i>=0)CYLS.splice(i,1)}
+function trialApply(){const id=TR.id,R=TR.R;if(!R||REALM!==R)return;const st=trialState(id),T=TRIALS[id];if(!T)return;const si=st.done?99:st.s;
+  for(const o of TR.objs){const gone=si>0||((st.m>>o.i)&1);if(gone&&!o.gone){o.gone=true;o.hide&&o.hide()}}
+  if(id==='abyss'){R.clams.forEach((c,i)=>{if(si>0||((st.m>>i)&1))c.pe.visible=false});const open=si>1||(si===1&&(st.m&1));if(open&&!R.tgate.o){R.tgate.box.top=R.tgate.h-1;if(si>1){R.tgate.o=1;R.tgate.m.position.y=R.tgate.y0-7.4}else R.tgate.o=.001}}
+  if(id==='sky'&&TR.ringM){TR.ringM.visible=si===0;for(const sp of TR.ringS)sp.visible=si===0}}
+/* attacks land on breakable trial objects too */
+function trialHitObj(o,n){if(o.gone)return;o.hp-=n;o.fl=1;burst(V(o.x,o.y,o.z),8,TR.id==='ember'?[1,.5,.15]:[.7,.9,1],5,.3);SFX.hit&&SFX.hit();
+  if(o.hp<=0){o.gone=true;o.hide&&o.hide();trialSet(o.i);burst(V(o.x,o.y,o.z),36,TR.id==='ember'?[1,.6,.2]:[.75,.95,1],10,.55);spawnRing(V(o.x,o.y-1.5,o.z),7,TR.id==='ember'?0xff8a3a:0x9fe8ff,.8);SFX.cleanse();
+    floatText(TR.id==='ember'?'Vent quenched':'Sentinel freed',V(o.x,o.y+2,o.z),true,'#ffe08a');if(TR.id==='ember')puff(V(o.x,o.y,o.z),18,[.8,.8,.82],2,1.4);else for(let i=0;i<12;i++)glows.emit(o.x,o.y+i*.3,o.z,rnd(-.4,.4),rnd(2,4),rnd(-.4,.4),2,.35,.02,.6,.95,1)}}
+function trialArea(p,rad,dmg,yaw,half){if(!REALM||!TR.objs.length)return;const s=trialStage(TR.id);if(s!=='vents'&&s!=='ice')return;const n=dmg>=16?2:1;
+  for(const o of TR.objs){if(o.gone)continue;const dx=o.x-p.x,dz=o.z-p.z,d=Math.hypot(dx,dz);if(d>rad+o.r||Math.abs(o.y-1.2-p.y)>3.4)continue;if(half!=null&&half<3&&d>1.2&&Math.abs(angDiff(yaw,Math.atan2(dx,dz)))>half+.25)continue;trialHitObj(o,n)}}
+function trialShot(s){if(!REALM||!TR.objs.length||s.kind==='orb')return;const st=trialStage(TR.id);if(st!=='vents'&&st!=='ice')return;for(const o of TR.objs){if(o.gone)continue;if(Math.hypot(o.x-s.pos.x,o.z-s.pos.z)<o.r&&Math.abs(o.y-s.pos.y)<2.6){trialHitObj(o,1);s.life=0;s.hit=true;if(s.kind==='fire')explode(s.pos);return}}}
+function trialTick(dt){const R=REALM,id=TR.id;if(!R||TR.R!==R)return;if(id==='abyss')abyssTick(dt);const T=TRIALS[id];if(!T)return;const st=trialState(id),s=trialStage(id);
+  for(const o of TR.objs){if(o.fl>0)o.fl=Math.max(0,o.fl-dt*4)}
+  if(s==='vents'){for(const o of TR.objs){if(o.gone){if(o.tele)o.tele.visible=false;continue}o.core.rotation.y+=dt*.8;o.core.scale.setScalar(1.5+o.fl*.3);const d=Math.hypot(P.pos.x-o.x,P.pos.z-o.z);if(d>34){o.tele.visible=false;continue}
+      o.cyc+=dt;if(Math.random()<.4)glows.emit(o.x+rnd(-.4,.4),o.y+.5,o.z+rnd(-.4,.4),rnd(-.4,.4),rnd(1,3),rnd(-.4,.4),1,.3,.03,1,.45,.1);
+      const U=o.tele.material.uniforms;o.tele.visible=o.cyc>4.4;U.uFill.value=clamp((o.cyc-4.4)/1.1,0,1);U.uT.value=G.t;
+      if(o.cyc>5.5){o.cyc=0;o.tele.visible=false;for(let i=0;i<24;i++)glows.emit(o.x+rnd(-1,1),o.y-2+i*.35,o.z+rnd(-1,1),rnd(-1.5,1.5),rnd(4,9),rnd(-1.5,1.5),.9,.6,.03,1,.45,.08);burst(V(o.x,o.y+2,o.z),26,[1,.5,.12],9,.5);flashLight(V(o.x,o.y+2,o.z),[1,.5,.15],24);SFX.boom();
+        if(P.state!=='dead'&&d<3.8&&P.pos.y<o.y+6)hurtPlayer(16,V(o.x,o.y,o.z))}}
+    if(cntT(3)===3)trialAdvance()}
+  else if(TR.objs.length&&s!=='ice')for(const o of TR.objs)if(o.tele)o.tele.visible=false;
+  if(s==='ice'){for(const o of TR.objs){if(o.gone)continue;o.sp.material.opacity=.6+.3*Math.sin(G.t*3+o.i);o.m.scale.set(2.2+o.fl*.25,3.6,2.2+o.fl*.25)}if(cntT(4)===4)trialAdvance()}
+  if(TR.zoneM)TR.zoneM.visible=s==='hold';
+  if(s==='hold'){const Z=TR.zone,d=Math.hypot(P.pos.x-Z.x,P.pos.z-Z.z),inZ=P.state!=='dead'&&d>Z.r0-1&&d<Z.r1&&Math.abs(P.pos.y-Z.y)<4;if(inZ)TR.hold=Math.min(40,TR.hold+dt);
+    const U=TR.zoneM.material.uniforms;U.uFill.value=TR.hold/40;U.uT.value=G.t;if(!inZ&&!G.toldHold&&d<30){G.toldHold=1;floatText('Stand in the gold ring to hold the tower',V(Z.x,Z.y+4,Z.z),true,'#ffe08a')}
+    if(TR.hold>=40&&trialSet(0))trialAdvance()}
+  if(s==='rings'){const RG=TR.rings;TR.ringM.visible=true;
+    for(let k=0;k<8;k++){const r=RG[k],cur=k===TR.ring,pass=k<TR.ring,b=cur?1.4+.4*Math.sin(G.t*5):pass?0:.35;setInst(TR.ringM,k,r.x,r.y,r.z,pass?.001:cur?1.1:1,pass?.001:cur?1.1:1,1,r.yaw,0,G.t*(cur?.8:.2));TR.ringM.setColorAt(k,icol.setRGB(1*b,.8*b,.4*b))}
+    TR.ringM.instanceMatrix.needsUpdate=true;TR.ringM.instanceColor.needsUpdate=true;TR.ringS.forEach((sp,k)=>{sp.visible=k>=TR.ring;sp.material.opacity=k===TR.ring?.75:.25});
+    if(TR.ring>0){TR.timer-=dt;if(TR.timer<=0){TR.ring=0;TR.wind=null;banner('天','The winds faded · start again at the first ring');SFX.heavy()}}
+    const r=RG[TR.ring];if(r&&P.state!=='dead'&&Math.hypot(P.pos.x-r.x,P.pos.z-r.z,P.pos.y+1-r.y)<3.8){if(TR.ring===0)TR.timer=150;else TR.timer+=6;
+      TR.ring++;SFX.relic();burst(V(r.x,r.y,r.z),30,[1,.85,.45],9,.5);spawnRing(V(r.x,r.y-2,r.z),6,0xffd27a,.6);P.airJ=0;
+      if(r.to){TR.wind={to:r.to,t:0};floatText('Ride the wind!',V(P.pos.x,P.pos.y+2.4,P.pos.z),false,'#fff0b8')}
+      if(TR.ring>=8){if(trialSet(0))trialAdvance()}}
+    if(TR.wind){const w=TR.wind;w.t+=dt;const dx=w.to.x-P.pos.x,dz=w.to.z-P.pos.z,dh=Math.hypot(dx,dz);
+      if(dh<5||w.t>7||P.state==='dead'||P.gr){TR.wind=null;P.vel.x*=.4;P.vel.z*=.4}
+      else{const sp=Math.min(24,6+dh*.9),want=clamp((w.to.y+3+Math.min(10,dh*.12)-P.pos.y)*1.6,-8,12),k=1-Math.exp(-5*dt);P.vel.x=lerp(P.vel.x,dx/dh*sp,k);P.vel.z=lerp(P.vel.z,dz/dh*sp,k);P.vel.y=lerp(P.vel.y,want,k);P.air=true;P.glide=false;P.head=Math.atan2(dx,dz);
+        if(Math.random()<.6)glows.emit(P.pos.x+rnd(-.5,.5),P.pos.y+1,P.pos.z+rnd(-.5,.5),-dx/dh*2,rnd(-.5,.5),-dz/dh*2,.6,.25,.02,1,.9,.6)}}}
+  else if(TR.ringM){TR.ringM.visible=false;for(const sp of TR.ringS)sp.visible=false}
+  if(id==='abyss'){const st2=trialState(id);R.clams.forEach((c,i)=>{const got=st2.done||st2.s>0||((st2.m>>i)&1),unl=!got&&s==='pearls'&&(i===2||!TR.guards[i]||TR.guards[i].cleared);c.open=lerp(c.open,unl||got?1:0,1-Math.exp(-2*dt));c.up.rotation.x=-c.open*.95;
+      if(c.pe.visible){c.pe.position.y=c.s*.55+Math.sin(G.t*2+i)*.08}
+      if(unl&&c.open>.7&&P.state!=='dead'&&Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<c.s*1.6+.8&&Math.abs(P.pos.y-c.y)<3){c.pe.visible=false;trialSet(i);SFX.relic();burst(V(c.x,c.y+1,c.z),36,[1,.85,.95],9,.55);spawnRing(V(c.x,c.y,c.z),6,0xffd0f0,.7);
+        P.hp=Math.min(100,P.hp+20);banner('海',`Moon pearl found · ${cntT(3)}/3`)}});
+    R.sock.forEach((m,i)=>{const lit=st2.done||st2.s>0||((st2.m>>i)&1);m.material.emissiveIntensity=lit?2.2+.4*Math.sin(G.t*3+i):0});
+    if(s==='pearls'&&cntT(3)===3)trialAdvance();
+    if(s==='gate'&&P.state!=='dead'&&Math.hypot(P.pos.x-R.seal.x,P.pos.z-R.seal.z)<3.2&&Math.abs(P.pos.y-R.seal.y)<3){if(trialSet(0)){R.tgate.o=.001;R.tgate.box.top=R.tgate.h-1;SFX.warp();G.shake=Math.max(G.shake,.5);banner('海','The temple gate opens');trialAdvance()}}
+    if(R.tgate.o>0&&R.tgate.o<1){R.tgate.o=Math.min(1,R.tgate.o+dt*.45);R.tgate.m.position.y=R.tgate.y0-R.tgate.o*7.4;if(Math.random()<.5)puff(V(R.tgate.m.position.x+rnd(-3,3),R.tgate.h+.3,R.tgate.m.position.z),2,[.2,.3,.3],1.4,.6)}}
+  if(s==='guardian'&&TR.gc.cleared)trialAdvance()}
+
+/* the story chapter now asks for the four trials */
+{const C=CHAP.find(c=>c.id==='relics');C.name='Trials of the Four Realms';C.k='界';
+  C.intro=[[HANA,'The seal needs power older than the vale. Step through the four stone gates west of town and complete each realm\'s trial.']];
+  C.obj=()=>`Complete the realm trials <b>${trialsDone()}/4</b>`;C.done=()=>trialsDone()>=4;
+  C.outro=[[HANA,'All four realms answered… and so did something else.']]}
+
+function v10Frame(rdt){drsTick(rdt);shadowThrottle()}
+
 placeAt(TITLEP,0);
 for(const e of[pool[0],wizPool[0],bossE,titanE]){e.rig.root.visible=true;e.rig.root.position.set(P.pos.x,P.pos.y,P.pos.z-40)}
-renderer.compile(scene,camera);
+dedupeMaterials(scene);warmFx(true);renderer.compile(scene,camera);warmFx(false);
 const clock=new THREE.Clock();let warmN=0,treeT=0;
 renderer.setAnimationLoop(()=>{const rdt=Math.min(clock.getDelta(),.05);
   if(boot===0&&(texReady||G.t>30)){boot=1;bakeImpostors();updateTrees();warmN=3}
@@ -2650,7 +2897,7 @@ renderer.setAnimationLoop(()=>{const rdt=Math.min(clock.getDelta(),.05);
   else if(G.mode==='title'){P.t+=rdt;updateShrines(rdt)}
   if(G.mode!=='pause'){posePlayer(G.mode==='title'?rdt:dt);moveFx(dt);updateGhosts(dt);updateArcs(dt);updateRings(dt);updateDecals(dt);sparks.update(dt);glows.update(dt);smoke.update(dt);updateFloats(rdt);
     if(Math.random()<.5){const a=rnd(0,TAU),r=rnd(4,26),x=P.pos.x+Math.sin(a)*r,z=P.pos.z+Math.cos(a)*r;glows.emit(x,terrainH(x,z)+rnd(.4,2.5),z,rnd(-.3,.3),rnd(-.1,.3),rnd(-.3,.3),rnd(2,4),.07,.05,1,.85,.55,0,0,.5)}}
-  realmTick(G.mode==='play'?dt:rdt);netTick(rdt);updateCamera(rdt);v9Frame(rdt,dt);updateMarkers();if(POST)POST.render(rdt);else renderer.render(scene,camera)});
+  realmTick(G.mode==='play'?dt:rdt);netTick(rdt);updateCamera(rdt);v9Frame(rdt,dt);v10Frame(rdt);updateMarkers();if(POST)POST.render(rdt);else renderer.render(scene,camera)});
 }
 </script>
 <script>
