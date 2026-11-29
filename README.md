@@ -6,6 +6,8 @@ An open-world ninja and wizard adventure that runs in the browser, phone first.
 
 - Grapple, glide, climb ledges, swim, and fight with free-flow combos.
 - Three portal worlds west of town: Emberfall, Frostveil, Skyreach.
+- Story mode: eight chapters, from the four shadow shrines and the Shōgun to the seal stones, a night of spirit lanterns, the Oni lieutenants and the Umbral Colossus. Progress saves on your device.
+- Three heroes: Ronin, Wizard and the Umbral Amethyst Knight. Double jumps, sprinting, perfect dodges and a knight shoulder charge.
 - Online co-op and PvP with no account: tap **Host a party**, then send your friends the link or the 4-letter code.
 
 Players connect directly to each other through PeerJS (WebRTC). Some strict networks (school or work Wi-Fi) block these connections.
