@@ -6,6 +6,8 @@ An open-world ninja and wizard adventure that runs in the browser, phone first.
 
 - Grapple, glide, climb ledges, swim, and fight with free-flow combos.
 - Four portal worlds west of town: Emberfall, Frostveil, Skyreach and the underwater Drowned Deep. Each has a multi-stage trial that ends in a guardian fight.
+- Underwater, heroes swim for real: breaststroke pulls with a frog kick, treading water when still, and capes and robes that float.
+- Sharp, weighty movement: quick starts, hard stops and pivots, a combat stance when enemies are near, and sword cuts that start at the hips and whip through the arm.
 - Story mode: eight chapters, from the four shadow shrines and the Shōgun to the seal stones, a night of spirit lanterns, the Oni lieutenants and the Umbral Colossus. Progress saves on your device.
 - Three heroes: Ronin, Wizard and the Umbral Amethyst Knight. Double jumps, sprinting, perfect dodges and a knight shoulder charge.
 - Online co-op and PvP with no account: tap **Host a party**, then send your friends the link or the 4-letter code.
