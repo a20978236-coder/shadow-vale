@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Shadow Vale · PlayCanvas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: golden-hour fantasy adventure — wide, calm vistas broken by fast, heavy fights
+   IDEA: an illuminated storybook map come alive; the HUD is ink, paper and wax seals
+   PICTURE: the vale itself, full-screen 3D: low sun, two pale moons, a castle on a hill, floating isles
+   COLOUR and TYPE: dusk violet sky, moon paper #f3ead8, seal vermilion #e0412f, spirit cyan; Shippori Mincho B1 + Barlow Condensed
+   LAYOUT: full-bleed canvas; compass and quest on top, thumbs own the bottom corners */
+:root{--ink:#0b0c18;--paper:#f3ead8;--ver:#e0412f;--jade:#7fe6ff;--gold:#e8c27a;--vio:#b48cff;--mute:rgba(243,234,216,.66)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font:16px/1.4 'Barlow Condensed',system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .8s}
+.hide{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none;--st:max(10px,env(safe-area-inset-top));--sr:max(12px,env(safe-area-inset-right));--sb:max(12px,env(safe-area-inset-bottom));--sl:max(12px,env(safe-area-inset-left))}
+#topL{position:absolute;top:var(--st);left:var(--sl);width:min(30vw,210px);display:grid;gap:6px;z-index:2}
+.bar{display:grid;grid-template-columns:20px 1fr;align-items:center;gap:6px}
+.bar span{font:800 16px 'Shippori Mincho B1',serif;text-shadow:0 1px 4px #000}
+.track{position:relative;height:11px;background:rgba(5,6,14,.72);border:1px solid rgba(243,234,216,.28);border-radius:2px 7px 2px 7px;overflow:hidden}
+.track i{position:absolute;inset:0;transform-origin:left;display:block}
+#hpG{background:#fff3;transition:transform .5s .25s}#hpF{background:linear-gradient(90deg,#9e1d14,var(--ver) 70%,#ff8a5c)}
+.ul .track{height:7px}#ulF{background:linear-gradient(90deg,#1d5f86,var(--jade))}
+.ul.full #ulF{animation:glow .7s ease-in-out infinite alternate}@keyframes glow{to{filter:brightness(1.6)}}
+#topC{position:absolute;top:var(--st);left:50%;transform:translateX(-50%);width:min(40vw,340px);text-align:center}
+#compass{position:relative;height:26px;overflow:hidden;background:linear-gradient(90deg,transparent,rgba(5,6,14,.62) 18%,rgba(5,6,14,.62) 82%,transparent);border-top:1px solid rgba(243,234,216,.25);border-bottom:1px solid rgba(243,234,216,.25)}
+#compass span{position:absolute;top:0;left:50%;height:26px;display:grid;place-items:center;font:700 13px/1 'Barlow Condensed';transform:translateX(-50%);will-change:transform;white-space:nowrap}
+#compass span.card{color:var(--paper)}#compass span.minor{color:var(--mute);font-size:10px}
+#compass span.mk{width:14px}#compass span.mk i{width:10px;height:10px;transform:rotate(45deg);display:block;border:1.5px solid #fff8}
+#compass .tick{position:absolute;left:50%;top:0;width:2px;height:6px;margin-left:-1px;background:var(--gold)}
+#obj{margin-top:5px;font:600 14px/1.2 'Barlow Condensed';color:var(--paper);text-shadow:0 1px 5px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#obj b{color:var(--gold);font-weight:700}
+#topR{position:absolute;top:var(--st);right:var(--sr);display:flex;gap:8px;pointer-events:auto;z-index:2}
+.round{width:44px;height:44px;border-radius:50%;background:rgba(5,6,14,.58);border:1px solid rgba(243,234,216,.32);display:grid;place-items:center;font:700 14px 'Barlow Condensed'}
+#boss{position:absolute;top:calc(var(--st) + 64px);left:50%;transform:translateX(-50%);width:min(70vw,420px);text-align:center}
+#boss .nm{font:800 15px 'Shippori Mincho B1',serif;margin-bottom:4px;text-shadow:0 1px 5px #000}#boss em{font-style:normal;color:var(--ver);margin-left:6px}
+#bossF{background:linear-gradient(90deg,#5d0a12,#e0412f)}
+#combo{position:absolute;right:calc(var(--sr) + 4px);top:calc(var(--st) + 58px);text-align:right;opacity:0;transition:opacity .25s;text-shadow:0 2px 10px #000}
+#combo.on{opacity:1}#comboN{display:block;font:800 42px/1 'Shippori Mincho B1',serif}#combo span{font:600 13px 'Barlow Condensed';color:var(--mute)}
+#banner{position:absolute;left:50%;top:27%;transform:translate(-50%,-50%);text-align:center;opacity:0;pointer-events:none;width:min(92vw,560px)}
+#banner.show{animation:ban 3.2s ease forwards}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,-40%) scale(1.15)}10%{opacity:1;transform:translate(-50%,-50%) scale(1)}82%{opacity:1}100%{opacity:0;transform:translate(-50%,-56%)}}
+#banK{display:block;font:800 clamp(56px,14vw,104px)/1 'Shippori Mincho B1',serif;color:var(--ver);text-shadow:0 0 30px rgba(224,65,47,.5)}
+#banT{font:700 22px/1.2 'Barlow Condensed';letter-spacing:.03em;text-shadow:0 2px 8px #000;text-wrap:balance}
+#lookZone{position:absolute;right:0;top:0;width:52%;height:100%;pointer-events:auto}
+#joyZone{position:absolute;left:0;bottom:0;width:48%;height:74%;pointer-events:auto}
+#joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(243,234,216,.35);background:radial-gradient(circle,rgba(5,6,14,.12),rgba(5,6,14,.45));opacity:.42;pointer-events:none;left:calc(var(--sl) + 82px);top:calc(100% - var(--sb) - 92px)}
+#joy.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f8f1e2,#b9ad95);box-shadow:0 3px 10px #0008}
+#ret{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none;opacity:0;transition:opacity .12s;will-change:transform}
+#ret.on{opacity:1}#ret svg{width:46px;height:46px;animation:spin 3s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#pad{position:absolute;right:var(--sr);bottom:var(--sb);width:240px;height:236px;pointer-events:none}
+.act{position:absolute;width:60px;height:60px;border-radius:50%;pointer-events:auto;background:radial-gradient(circle at 50% 35%,rgba(40,42,66,.84),rgba(8,9,20,.88));border:1.5px solid rgba(243,234,216,.42);display:grid;place-items:center;align-content:center;box-shadow:0 4px 14px #0009;overflow:hidden;transition:transform .06s,border-color .15s,opacity .15s}
+.act b{font:800 23px/1 'Shippori Mincho B1',serif}
+.act i{font:600 10.5px/1.15 'Barlow Condensed';font-style:normal;color:var(--mute);letter-spacing:.03em}
+.act.on{transform:scale(.92);border-color:var(--paper)}
+.act.big{width:94px;height:94px;right:6px;bottom:10px;border-color:rgba(224,65,47,.85);background:radial-gradient(circle at 50% 35%,#5a1a16,#1a0a0c 75%)}
+.act.big b{font-size:38px}
+#bJump{width:70px;height:70px;right:112px;bottom:4px}#bJump b{font-size:27px}
+#bHook{right:112px;bottom:88px}
+#bCounter{right:20px;bottom:114px}
+#bStar{right:178px;bottom:146px;width:54px;height:54px}
+#bUlt{right:94px;bottom:166px;width:54px;height:54px}
+#bHook.dim{opacity:.45}#bHook.ready{border-color:var(--gold);box-shadow:0 0 18px rgba(232,194,122,.55),0 4px 14px #0009}#bHook.ready b{color:var(--gold)}
+#bCounter.warn{border-color:var(--jade);box-shadow:0 0 22px rgba(127,230,255,.75),0 4px 14px #0009}#bCounter.warn b{color:var(--jade)}
+.act s{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(5,6,14,.78) calc(var(--cd,0)*360deg),transparent 0);pointer-events:none}
+#bUlt.ready{border-color:var(--jade);box-shadow:0 0 22px rgba(127,230,255,.6),0 4px 14px #0009;animation:glow .6s ease-in-out infinite alternate}#bUlt.ready b{color:var(--jade)}
+.pips{position:absolute;bottom:5px;display:flex;gap:3px}.pips u{width:5px;height:5px;border-radius:50%;background:var(--paper);opacity:.25}.pips u.f{opacity:1}
+#bStar svg{width:22px;height:22px;margin-top:-4px}
+#hint{position:absolute;left:50%;bottom:calc(var(--sb) + 8px);transform:translateX(-50%);width:min(46vw,330px);text-align:center;font:600 15px/1.3 'Barlow Condensed';color:var(--paper);text-shadow:0 2px 6px #000,0 0 2px #000;opacity:0;transition:opacity .5s}
+#hint.on{opacity:.95}
+@media (max-width:600px){#hint{left:var(--sl);transform:none;bottom:calc(var(--sb) + 246px);width:min(70vw,300px);text-align:left}#topC{top:calc(var(--st) + 52px);width:min(76vw,320px)}#obj{font-size:13px}#combo{top:calc(var(--st) + 112px)}#boss{top:calc(var(--st) + 112px)}}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(180,10,10,.75));opacity:0}
+#speed{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(200,220,255,.18) 80%,rgba(220,235,255,.3));transition:opacity .2s}
+#ultFx{position:fixed;inset:0;pointer-events:none;opacity:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(10,40,60,.05) 30%,rgba(2,4,10,.85));transition:opacity .25s}
+#ultFx.on{opacity:1}#ultFx b{font:800 min(60vw,46vh)/1 'Shippori Mincho B1',serif;color:rgba(127,230,255,.16)}
+#floats div{position:fixed;left:0;top:0;font:700 22px 'Barlow Condensed';color:var(--gold);text-shadow:0 2px 6px #000;pointer-events:none;white-space:nowrap;will-change:transform}
+#warns div{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;will-change:transform}
+.ovl{position:fixed;inset:0;display:flex;align-items:flex-end;padding:max(20px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));background:linear-gradient(180deg,transparent 30%,rgba(6,7,16,.55) 52%,rgba(6,7,16,.94));z-index:5}
+.ttl{width:min(560px,100%)}
+.kanji{font:800 18px 'Shippori Mincho B1',serif;color:var(--ver);letter-spacing:.3em;margin-bottom:6px}
+h1{font:800 clamp(40px,11vw,64px)/1.02 'Shippori Mincho B1',serif;margin:0 0 10px;text-wrap:balance}
+.ttl p{margin:0 0 16px;font-size:17px;color:var(--mute);max-width:46ch}
+.seal{display:inline-flex;align-items:center;gap:12px;min-height:54px;padding:0 24px;background:var(--ver);color:#fff7ea;font:800 19px 'Shippori Mincho B1',serif;border-radius:4px 14px 4px 14px;box-shadow:0 6px 24px rgba(224,65,47,.35);pointer-events:auto}
+.seal:disabled{opacity:.6}.seal.ghost{background:transparent;border:1.5px solid rgba(243,234,216,.5);box-shadow:none;color:var(--paper)}
+.seal:focus-visible,.round:focus-visible,.hero:focus-visible{outline:2px solid var(--jade);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.how{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;color:var(--mute)}
+.how b{color:var(--paper);font-family:'Shippori Mincho B1',serif;margin-right:4px}
+.stats{display:flex;gap:28px;margin:4px 0 20px}.stats div{font-size:14px;color:var(--mute)}.stats b{display:block;font:700 34px/1.1 'Barlow Condensed';color:var(--paper)}
+.ovl .big-k{font:800 44px/1 'Shippori Mincho B1',serif;color:var(--ver);margin:0}
+.pick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 16px;max-width:560px}.pick .hero{padding:8px 9px;gap:7px}.pick .hero small{font-size:11px}
+.hero{display:flex;gap:10px;align-items:center;text-align:left;padding:9px 12px;min-height:62px;border:1.5px solid rgba(243,234,216,.26);border-radius:4px 12px 4px 12px;background:rgba(8,9,20,.6);pointer-events:auto}
+.hero b{font:800 30px/1 'Shippori Mincho B1',serif;color:var(--mute)}.hero span{display:grid;font:700 19px/1.15 'Barlow Condensed'}.hero small{font:500 13px/1.2 'Barlow Condensed';color:var(--mute)}
+.hero.on{border-color:var(--jade);background:rgba(18,44,62,.72)}.hero.on b{color:var(--jade)}
+.hero[data-c=wizard].on{border-color:var(--vio);background:rgba(40,26,70,.72)}.hero[data-c=wizard].on b{color:#c9b0ff}
+@media (orientation:landscape) and (max-height:560px){.ovl{align-items:center;background:linear-gradient(90deg,rgba(6,7,16,.93),rgba(6,7,16,.62) 42%,transparent 68%)}.ttl{width:min(430px,54%)}h1{font-size:40px;margin-bottom:6px}.ttl p{font-size:15px;margin-bottom:12px}.how{margin-top:10px;font-size:14px}.stats{margin-bottom:12px}.stats b{font-size:28px}}
+@media (orientation:landscape) and (max-height:430px){.ttl p,.how{display:none}}
+#err{position:fixed;inset:auto 16px 16px;padding:12px 14px;background:#2a0d0d;border:1px solid var(--ver);border-radius:6px;z-index:9}
+</style>
+<style>
+.coop{margin-top:14px;max-width:420px;font:600 14px/1.35 'Barlow Condensed',sans-serif;color:var(--paper)}
+.coop h4{margin:0 0 6px;font:800 15px 'Shippori Mincho B1',serif;letter-spacing:.04em;color:var(--gold)}.coop .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.coop button{pointer-events:auto;min-height:40px;padding:0 14px;border-radius:4px 10px 4px 10px;border:1.5px solid rgba(243,234,216,.45);background:rgba(10,12,24,.55);color:var(--paper);font:700 15px 'Barlow Condensed',sans-serif}
+.coop button.go{background:var(--jade,#2f8f7a);border-color:transparent;color:#0b0c18}.coop input{pointer-events:auto;width:92px;min-height:40px;border-radius:4px;border:1.5px solid rgba(243,234,216,.45);background:rgba(10,12,24,.55);color:var(--paper);font:700 17px 'Barlow Condensed',sans-serif;text-transform:uppercase;text-align:center;letter-spacing:.12em}
+.coop .note{color:var(--mute);font-weight:500;word-break:break-all}.coop .code{font:800 20px 'Barlow Condensed';letter-spacing:.18em;color:var(--gold)}
+#party{position:absolute;left:var(--sl,12px);top:calc(var(--st,10px) + 58px);font:700 13px/1.3 'Barlow Condensed',sans-serif;color:var(--paper);text-shadow:0 1px 3px #000;pointer-events:none}
+#floats .atag,.atag{position:fixed;left:0;top:0;font:700 15px 'Barlow Condensed',sans-serif;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;white-space:nowrap;opacity:0}
+#engine{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font:600 11px 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:rgba(243,234,216,.55);pointer-events:none;z-index:5}
+#err{position:fixed;left:12px;right:12px;bottom:12px;padding:12px 14px;background:#2a0d12;color:#ffd9d9;border:1px solid #ff6a6a;border-radius:8px;font:600 15px 'Barlow Condensed',sans-serif;z-index:99}
+</style>
+<style>
+#topL{width:min(32vw,224px);gap:5px}
+#topL .icons{display:flex;gap:6px;margin-bottom:1px}
+#topL .icons i{width:27px;height:27px;border:1.5px solid rgba(238,242,255,.78);border-radius:3px;background:rgba(12,14,32,.66);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#topL .icons svg{width:16px;height:16px;display:block}
+.bar{grid-template-columns:1fr;gap:0}.bar span{display:none}
+#topL .track{height:9px;border-radius:5px;background:rgba(10,14,30,.72);border:1px solid rgba(255,255,255,.34);box-shadow:0 1px 6px rgba(0,0,0,.45)}
+#hpF{background:linear-gradient(90deg,#127466,#25c7a6 55%,#86f5dd)}#hpG{background:rgba(255,255,255,.42)}
+#topL .ul .track{height:5px}#ulF{background:linear-gradient(90deg,#4b3fb4,#b7a5ff)}
+#compass{position:absolute;top:var(--st);right:var(--sr);width:86px;height:86px;border-radius:50%;overflow:hidden;border:0;z-index:2;
+  background:radial-gradient(circle,rgba(150,240,255,.9) 0 2px,rgba(14,16,36,.32) 3px 40%,rgba(30,24,36,.72) 41% 63%,rgba(196,160,110,.75) 64% 66%,rgba(26,20,30,.82) 67% 70%,transparent 71%);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#compass .dial{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from -1deg,rgba(236,226,206,.6) 0 2deg,transparent 2deg 22.5deg);-webkit-mask:radial-gradient(circle,transparent 0 56%,#000 57% 63%,transparent 64%);mask:radial-gradient(circle,transparent 0 56%,#000 57% 63%,transparent 64%);will-change:transform}
+#compass .cone{position:absolute;left:50%;top:50%;width:0;height:0;margin-left:-12px;margin-top:-27px;border-left:12px solid transparent;border-right:12px solid transparent;border-top:27px solid rgba(150,240,255,.26)}
+#compass .tick{display:none}
+#compass span{top:50%;left:50%;height:auto;line-height:1;transform:translate(-50%,-50%)}
+#compass span.card{font:700 11px/1 'Barlow Condensed';color:#f4eee2;text-shadow:0 1px 2px #000}#compass span.minor{display:none!important}
+#compass span.mk{width:10px;height:10px}#compass span.mk i{width:8px;height:8px}
+#topR{right:calc(var(--sr) + 96px)}
+#topC{width:min(44vw,360px)}#obj{margin-top:2px;font-size:15px}
+#combo{top:calc(var(--st) + 100px)}
+.round{background:rgba(12,14,32,.62);border:1.5px solid rgba(238,242,255,.55)}
+.act{background:radial-gradient(circle at 50% 35%,rgba(36,40,78,.84),rgba(9,10,26,.88));border:1.5px solid rgba(238,242,255,.62)}
+.act.big{border-color:rgba(255,255,255,.88);background:radial-gradient(circle at 50% 35%,#30356a,#0d0e22 76%);box-shadow:0 0 0 3px rgba(12,14,32,.45),0 4px 16px #000a}
+.act.dia{background:none;border:0;box-shadow:none;border-radius:0;overflow:visible;isolation:isolate}
+.act.dia::before{content:'';position:absolute;inset:8px;transform:rotate(45deg);border:1.5px solid rgba(240,244,255,.85);border-radius:5px;background:linear-gradient(135deg,rgba(40,44,86,.9),rgba(9,10,26,.9));box-shadow:0 0 0 2px rgba(10,12,28,.45),0 4px 12px #0009;z-index:-1;transition:border-color .15s,box-shadow .15s}
+.act.dia.on{transform:scale(.92)}
+.act.dia s{inset:10px;border-radius:50%}
+#bUlt.ready,#bCounter.warn{box-shadow:none;animation:none}
+#bUlt.ready::before{border-color:var(--jade);box-shadow:0 0 18px rgba(127,230,255,.65);animation:glow .6s ease-in-out infinite alternate}
+#bCounter.warn::before{border-color:var(--jade);box-shadow:0 0 20px rgba(127,230,255,.75)}
+@media (max-width:600px){#topC{top:calc(var(--st) + 52px)}#combo{top:calc(var(--st) + 140px)}}
+.ovl{overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+@media (orientation:landscape) and (max-height:560px){.ovl{align-items:flex-start}.ovl>.ttl{margin-top:auto;margin-bottom:auto}}
+</style>
+<script type="importmap">{"imports":{"playcanvas":"./lib/playcanvas.min.mjs"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hide">
+  <div id="lookZone"></div>
+  <div id="joyZone"></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="topL">
+    <div class="bar hp"><span>命</span><div class="track"><i id="hpG"></i><i id="hpF"></i></div></div>
+    <div class="bar ul" id="ulBar"><span>影</span><div class="track"><i id="ulF"></i></div></div>
+  </div>
+  <div id="topC"><div id="compass"><i class="tick"></i></div><div id="obj"></div></div>
+  <div id="topR"><button class="round" id="bView" aria-label="Switch to first-person view">3P</button><button class="round" id="bPause" aria-label="Pause"><svg width="16" height="18" viewBox="0 0 16 18"><rect x="1" y="1" width="4.5" height="16" rx="1.5" fill="#f3ead8"/><rect x="10.5" y="1" width="4.5" height="16" rx="1.5" fill="#f3ead8"/></svg></button></div>
+  <div id="boss" class="hide"><div class="nm">Kage-Shōgun<em>影将軍</em></div><div class="track"><i id="bossF"></i></div></div>
+  <div id="combo"><b id="comboN">0</b><span>hit combo</span></div>
+  <div id="banner"><b id="banK"></b><span id="banT"></span></div>
+  <div id="ret"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="#e8c27a" stroke-width="2.5" stroke-dasharray="9 5"/><circle cx="23" cy="23" r="4" fill="#e8c27a"/></svg></div>
+  <div id="pad">
+    <button class="act" id="bUlt"></button>
+    <button class="act" id="bStar"></button>
+    <button class="act" id="bCounter"></button>
+    <button class="act dim" id="bHook"><b>鉤</b><i>Hook</i></button>
+    <button class="act" id="bJump"><b>跳</b><i>Jump</i></button>
+    <button class="act big" id="bAtk"></button>
+  </div>
+  <div id="hint"></div>
+</div>
+<div id="warns"></div>
+<div id="speed"></div>
+<div id="hurt"></div>
+<div id="ultFx"><b>影</b></div>
+<div id="floats"></div>
+
+<section id="title" class="ovl">
+  <div class="ttl">
+    <div class="kanji" id="tK">影の谷</div>
+    <h1>Shadow Vale</h1>
+    <p>Four corrupted shrines bleed shadow across the vale. Grapple, glide and fight your way to each one, then storm the Shōgun's castle.</p>
+    <div class="pick" role="radiogroup" aria-label="Choose your fighter">
+      <button class="hero on" data-c="ninja" role="radio" aria-checked="true"><b>忍</b><span>Ronin<small>Blades, dash, shuriken</small></span></button>
+      <button class="hero" data-c="wizard" role="radio" aria-checked="false"><b>魔</b><span>Wizard<small>Bolts, blink, fireballs</small></span></button>
+<button class="hero" data-c="knight" role="radio" aria-checked="false"><b>騎</b><span>Knight<small>Greatsword, heavy plate</small></span></button>
+    </div>
+    <button id="bStart" class="seal" disabled>Loading…</button>
+    <ul class="how" id="how"></ul>
+  </div>
+</section>
+<section id="pause" class="ovl hide">
+  <div class="ttl">
+    <div class="big-k">休</div>
+    <h1>Paused</h1>
+    <div class="row"><button class="seal" id="bResume">Resume</button><button class="seal ghost" id="bView2">First person</button><button class="seal ghost" id="bSound">Sound on</button><button class="seal ghost" id="bQuit">Quit</button></div>
+  </div>
+</section>
+<section id="over" class="ovl hide">
+  <div class="ttl">
+    <div class="big-k">散</div>
+    <h1 id="overT">You fell</h1>
+    <p>Your shrines stay cleansed. You'll rise again at the last one you freed.</p>
+    <div class="row"><button class="seal" id="bRise">Rise again</button><button class="seal ghost" id="bMenu">Title</button></div>
+  </div>
+</section>
+<section id="win" class="ovl hide">
+  <div class="ttl">
+    <div class="big-k">晴</div>
+    <h1>The vale is free</h1>
+    <div class="stats"><div><b id="wTime">0:00</b>time</div><div><b id="wKills">0</b>shadows cut down</div></div>
+    <div class="row"><button class="seal" id="bExplore">Keep exploring</button><button class="seal ghost" id="bMenu2">Title</button></div>
+  </div>
+</section>
+<div id="engine">PLAYCANVAS BUILD · STAGE 1</div>
+<script src="../ninja-data.js"></script>
+<script src="../wizard-data.js"></script>
+<script src="../knight-data.js"></script>
+<script>
+window.addEventListener('error',e=>{if(document.getElementById('err'))return;const d=document.createElement('div');d.id='err';d.textContent='Something went wrong loading the game: '+(e.message||'unknown error')+'. Try reopening the page.';document.body.appendChild(d)});
+window.addEventListener('unhandledrejection',e=>{if(document.getElementById('err'))return;const d=document.createElement('div');d.id='err';d.textContent='Something went wrong loading the game: '+((e.reason&&e.reason.message)||e.reason||'unknown error')+'. Try reopening the page.';document.body.appendChild(d)});
+</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
