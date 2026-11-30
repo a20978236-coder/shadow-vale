@@ -79,7 +79,8 @@ const FLATS = [...SHR.map(s => ({ x: s.x, z: s.z, h: s.h, r: 15 })), ...RUINS.ma
 function hraw(x, z) { let h = h0(x, z); for (const f of FLATS) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r + 24) h = lerp(h, f.h, sstep(f.r + 22, f.r, d)); } return h; }
 const WS = 640, SEG = 256, STEP = WS / SEG, N1 = SEG + 1, HG = new Float32Array(N1 * N1);
 for (let iz = 0; iz < N1; iz++) for (let ix = 0; ix < N1; ix++) HG[iz * N1 + ix] = hraw(-WS / 2 + ix * STEP, -WS / 2 + iz * STEP);
-function terrainH(x, z) { const gx = (x + WS / 2) / STEP, gz = (z + WS / 2) / STEP; const ix = clamp(Math.floor(gx), 0, SEG - 1), iz = clamp(Math.floor(gz), 0, SEG - 1), fx = gx - ix, fz = gz - iz;
+let REALM = null;
+function terrainH(x, z) { if (REALM && REALM.hx) return REALM.hx(x, z); const gx = (x + WS / 2) / STEP, gz = (z + WS / 2) / STEP; const ix = clamp(Math.floor(gx), 0, SEG - 1), iz = clamp(Math.floor(gz), 0, SEG - 1), fx = gx - ix, fz = gz - iz;
   const a = HG[iz * N1 + ix], b = HG[(iz + 1) * N1 + ix], d = HG[iz * N1 + ix + 1], c = HG[(iz + 1) * N1 + ix + 1]; return fx + fz <= 1 ? a + (d - a) * fx + (b - a) * fz : c + (b - c) * (1 - fx) + (d - c) * (1 - fz); }
-const inLake = (x, z) => Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 6;
+const inLake = (x, z) => !REALM && Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 6;
 const SUN = vec(-.9, .38, .3).normalize(), MOON = vec(.5, .3, -.8).normalize(), MOON2 = vec(.78, .42, -.48).normalize();

@@ -18,12 +18,13 @@ class QuadBatch {
     this.e = draw(this.mesh, quadMat(name, tex, additive, noDepth), { name: 'fx-' + name, parent: app.root, recv: false }); this.mi = this.e.render.meshInstances[0]; this.mi.cull = false; if (noDepth) this.mi.drawOrder = 1000; }
   begin() { this.n = 0; }
   /* rot: in-plane rotation in radians, sx/sy: half sizes */
-  quad(x, y, z, sx, sy, r, g, b, a, rot = 0) { if (this.n >= this.max) return; const i = this.n++, P = this.P, C = this.C, o = i * 12;
+  quad(x, y, z, sx, sy, r, g, b, a, rot = 0, uv = null) { if (this.n >= this.max) return; const i = this.n++, P = this.P, C = this.C, o = i * 12;
+    if (uv) { this.U.set([uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]], i * 8); this.uvD = true; }
     const cs = Math.cos(rot), sn = Math.sin(rot), Rx = camRight.x * cs + camUp.x * sn, Ry = camRight.y * cs + camUp.y * sn, Rz = camRight.z * cs + camUp.z * sn, Ux = camUp.x * cs - camRight.x * sn, Uy = camUp.y * cs - camRight.y * sn, Uz = camUp.z * cs - camRight.z * sn;
     P[o] = x - Rx * sx - Ux * sy; P[o + 1] = y - Ry * sx - Uy * sy; P[o + 2] = z - Rz * sx - Uz * sy; P[o + 3] = x + Rx * sx - Ux * sy; P[o + 4] = y + Ry * sx - Uy * sy; P[o + 5] = z + Rz * sx - Uz * sy;
     P[o + 6] = x + Rx * sx + Ux * sy; P[o + 7] = y + Ry * sx + Uy * sy; P[o + 8] = z + Rz * sx + Uz * sy; P[o + 9] = x - Rx * sx + Ux * sy; P[o + 10] = y - Ry * sx + Uy * sy; P[o + 11] = z - Rz * sx + Uz * sy;
     for (let k = 0; k < 4; k++) { const c = i * 16 + k * 4; C[c] = r; C[c + 1] = g; C[c + 2] = b; C[c + 3] = a; } }
-  end() { if (this.n || this.was) { this.mesh.setPositions(this.P); this.mesh.setColors(this.C); this.mesh.update(pc.PRIMITIVE_TRIANGLES, false); } this.was = this.n > 0; this.mesh.primitive[0].count = this.n * 6; this.mi.visible = this.n > 0; }
+  end() { if (this.n || this.was) { this.mesh.setPositions(this.P); this.mesh.setColors(this.C); if (this.uvD) { this.mesh.setUvs(0, this.U); this.uvD = false; } this.mesh.update(pc.PRIMITIVE_TRIANGLES, false); } this.was = this.n > 0; this.mesh.primitive[0].count = this.n * 6; this.mi.visible = this.n > 0; }
 }
 class Particles {
   constructor(max, tex, additive, name) { this.max = max; this.n = 0; this.add = additive;
@@ -48,11 +49,11 @@ const _spw = new pc.Vec3();
 function sprite(tex, col, scale, opt = {}) { const s = { tex, c: Array.isArray(col) ? col : hexLin(col), op: opt.op ?? 1, scale, pos: vec(), node: opt.node || null, off: opt.off || null, visible: opt.visible ?? true, k: opt.k ?? 1.6 }; SPR.list.push(s); return s; }
 const setSprCol = (s, h) => { s.c = hexLin(h); };
 function drawSprites() { SPR.flare.begin(); SPR.dot.begin();
-  for (const s of SPR.list) { if (!s.visible) continue; let x, y, z; if (s.node) { if (s.node.enabled === false) continue; if (s.off) { s.node.getWorldTransform().transformPoint(new pc.Vec3(s.off.x, s.off.y, s.off.z), _spw); } else _spw.copy(s.node.getPosition()); x = _spw.x; y = _spw.y; z = _spw.z; } else { x = s.pos.x; y = s.pos.y; z = s.pos.z; }
+  for (const s of SPR.list) { if (!s.visible || (s.vale && REALM)) continue; let x, y, z; if (s.node) { if (s.node.enabled === false) continue; if (s.off) { s.node.getWorldTransform().transformPoint(new pc.Vec3(s.off.x, s.off.y, s.off.z), _spw); } else _spw.copy(s.node.getPosition()); x = _spw.x; y = _spw.y; z = _spw.z; } else { x = s.pos.x; y = s.pos.y; z = s.pos.z; }
     const B = s.tex === 'flare' ? SPR.flare : SPR.dot; B.quad(x, y, z, s.scale / 2, s.scale / 2, s.c[0] * s.k, s.c[1] * s.k, s.c[2] * s.k, s.op); }
   SPR.flare.end(); SPR.dot.end(); }
 /* street lamp glows */
-for (const l of LAMPS) sprite('dot', 0xffb060, 1.6, { op: .7, k: 2 }).pos.set(l[0], l[1] + 2.55, l[2]);
+for (const l of LAMPS) { const s = sprite('dot', 0xffb060, 1.6, { op: .7, k: 2 }); s.vale = true; s.pos.set(l[0], l[1] + 2.55, l[2]); }
 
 /* sword arcs: a ribbon whose head sweeps along, trailing a fading tail */
 function arcGeo(r0, r1, a0, a1, seg = 44) { const p = [], u = [], i = [], n = []; for (let k = 0; k <= seg; k++) { const t = k / seg, a = a0 + (a1 - a0) * t, s = Math.sin(a), c = Math.cos(a); p.push(s * r0, 0, c * r0, s * r1, 0, c * r1); u.push(t, 0, t, 1); n.push(0, 1, 0, 0, 1, 0); }
@@ -107,6 +108,6 @@ function flashLight(pos, col, k) { if (!pos) return; let f = FLASH.find(x => x.t
 function updateFlash(dt) { for (const f of FLASH) { if (f.t >= f.life) { if (f.e.enabled) f.e.enabled = false; continue; } f.t += dt; const u = Math.min(1, f.t / f.life); f.e.light.intensity = f.I * (1 - u) * (1 - u); } }
 /* warm lantern light along the roads near the player */
 const LAMPL = []; for (let i = 0; i < 6; i++) { const e = new pc.Entity('lamp'); e.addComponent('light', { type: 'omni', color: colHex(0xffb070), intensity: 1.2, range: 9, castShadows: false }); app.root.addChild(e); e.enabled = false; LAMPL.push(e); }
-function updateLampLights(px, pz) { const L = LAMPS.map(l => [l, (l[0] - px) ** 2 + (l[2] - pz) ** 2]).sort((a, b) => a[1] - b[1]); LAMPL.forEach((e, i) => { const q = L[i]; if (q && q[1] < 3600) { e.enabled = true; e.setPosition(q[0][0], q[0][1] + 2.5, q[0][2]); } else e.enabled = false; }); }
+function updateLampLights(px, pz) { if (REALM) { for (const e of LAMPL) e.enabled = false; return; } const L = LAMPS.map(l => [l, (l[0] - px) ** 2 + (l[2] - pz) ** 2]).sort((a, b) => a[1] - b[1]); LAMPL.forEach((e, i) => { const q = L[i]; if (q && q[1] < 3600) { e.enabled = true; e.setPosition(q[0][0], q[0][1] + 2.5, q[0][2]); } else e.enabled = false; }); }
 function burst(pos, n, col, spd, size, life = .45, up = 1.5) { if (n >= 10) flashLight(pos, col, n); for (let i = 0; i < n; i++) { const a = rnd(0, TAU), u = rnd(-.4, 1), s = spd * rnd(.4, 1); sparks.emit(pos.x, pos.y, pos.z, Math.cos(a) * s, u * s * .7 + up, Math.sin(a) * s, life * rnd(.6, 1.2), size, size * .2, col[0], col[1], col[2], 9, 2.5); } }
 function puff(pos, n, dark, size = 1.1, rise = .8) { for (let i = 0; i < n; i++) { const a = rnd(0, TAU), s = rnd(.3, 1.6); smoke.emit(pos.x + rnd(-.3, .3), pos.y + rnd(-.2, .6), pos.z + rnd(-.3, .3), Math.cos(a) * s, rnd(.2, 1) * rise, Math.sin(a) * s, rnd(.8, 1.5), size * .6, size * 2, dark[0], dark[1], dark[2], -.3, 1.6, .9); } }

@@ -231,7 +231,10 @@ vec3 c=mix(uHor,uZen,pow(clamp(y,0.,1.),.34));
 c=mix(c,uWarm,pow(sd,3.)*(1.-smoothstep(-.05,.5,y))*.9);
 float ang=atan(d.x,d.z);
 if(uStar>0.){vec2 sp=floor(vec2(ang*120.,y*120.));c+=uStar*step(.996,h1(sp))*smoothstep(.06,.35,y)*vec3(.85,.9,1.)*(.5+.5*sin(uT*2.+h1(sp+3.)*30.));}
+if(uAur>0.){float band=sin(ang*4.+fb(vec2(ang*1.5,uT*.04))*7.);float cur=smoothstep(.45,1.,band)*smoothstep(.1,.28,y)*smoothstep(.8,.32,y);
+  float rays=.55+.45*vn(vec2(ang*70.,uT*.25));c+=uAur*cur*rays*mix(vec3(.08,1.,.45),vec3(.35,.3,1.),smoothstep(.22,.62,y));}
 c+=uHalo*pow(sd,28.)*.55+uDisc*smoothstep(.9994,.99965,sd);
+if(uEcl>0.){float cor=smoothstep(.9986,.99952,sd)*(1.-smoothstep(.99952,.99962,sd));c=mix(c,vec3(.004,0.,.012),uEcl*smoothstep(.99950,.99960,sd));c+=uEcl*vec3(1.7,.75,1.5)*cor*2.6+uEcl*vec3(.55,.12,.45)*pow(sd,90.)*.9;}
 c=mix(c,uGnd,smoothstep(0.,-.2,y));
 if(y>0.){vec2 cp=d.xz/(y+.14)*.6+vec2(uT*.003,uT*.001);float dens=fb(cp)*.7+fb(cp*3.1+7.3)*.38;
   float cl=smoothstep(uCov.x,uCov.y,dens)*smoothstep(0.,.13,y);vec2 so=normalize(uSun.xz+1e-4)*.1;vec2 cq=cp+so;float tow=fb(cq)*.7+fb(cq*3.1+7.3)*.38;
@@ -276,14 +279,21 @@ function valeRule(x, z, h, up, n1, o) { let g = 1, d = 0, r = 0, s = 0, cb = 0, 
   o.gm = sstep(.86, .93, up) * sstep(1.3, 2.2, h) * (1 - fo * .35) * (1 - sstep(TOWN.r + 4, TOWN.r - 4, dt)) * (1 - cy); }
 const TERR = {};
 { const P = new Float32Array(N1 * N1 * 3), Nn = new Float32Array(N1 * N1 * 3), C = new Float32Array(N1 * N1 * 4), SA = new Float32Array(N1 * N1 * 4), SB = new Float32Array(N1 * N1 * 2);
-  for (let iz = 0; iz < N1; iz++) for (let ix = 0; ix < N1; ix++) { const i = iz * N1 + ix; P[i * 3] = -WS / 2 + ix * STEP; P[i * 3 + 1] = HG[i]; P[i * 3 + 2] = -WS / 2 + iz * STEP; }
-  for (let iz = 0; iz < N1; iz++) for (let ix = 0; ix < N1; ix++) { const i = iz * N1 + ix, hl = HG[iz * N1 + Math.max(0, ix - 1)], hr = HG[iz * N1 + Math.min(SEG, ix + 1)], hd = HG[Math.max(0, iz - 1) * N1 + ix], hu = HG[Math.min(SEG, iz + 1) * N1 + ix];
-    const nx = (hl - hr) / (2 * STEP), nz = (hd - hu) / (2 * STEP), l = Math.hypot(nx, 1, nz); Nn[i * 3] = nx / l; Nn[i * 3 + 1] = 1 / l; Nn[i * 3 + 2] = nz / l; }
-  const o = { w: [0, 0, 0, 0, 0, 0], c: [1, 1, 1], gm: 1 };
-  for (let i = 0; i < N1 * N1; i++) { const x = P[i * 3], z = P[i * 3 + 2]; o.gm = 1; valeRule(x, z, HG[i], Nn[i * 3 + 1], fbm(x / 18, z / 18, 3), o); const w = o.w, tot = w[0] + w[1] + w[2] + w[3] + w[4] + w[5] + 1e-6; for (let k = 0; k < 6; k++) w[k] /= tot;
-    SA[i * 4] = w[0]; SA[i * 4 + 1] = w[1]; SA[i * 4 + 2] = w[2]; SA[i * 4 + 3] = w[3]; SB[i * 2] = w[4]; SB[i * 2 + 1] = w[5]; C[i * 4] = o.c[0]; C[i * 4 + 1] = o.c[1]; C[i * 4 + 2] = o.c[2]; C[i * 4 + 3] = 1; GM[i] = Math.round(255 * clamp(w[0] * o.gm, 0, 1)); }
+  for (let iz = 0; iz < N1; iz++) for (let ix = 0; ix < N1; ix++) { const i = iz * N1 + ix; P[i * 3] = -WS / 2 + ix * STEP; P[i * 3 + 2] = -WS / 2 + iz * STEP; }
   const idx = new Uint32Array(SEG * SEG * 6); let q = 0; for (let iz = 0; iz < SEG; iz++) for (let ix = 0; ix < SEG; ix++) { const a = iz * N1 + ix, b = a + 1, c = a + N1, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
-  const m = new pc.Mesh(device); m.setPositions(P); m.setNormals(Nn); m.setColors(C); m.setVertexStream(pc.SEMANTIC_ATTR8, SA, 4); m.setVertexStream(pc.SEMANTIC_ATTR9, SB, 2); m.setIndices(idx); m.update();
+  const m = new pc.Mesh(device);
+  /* one vertex: normalised splat weights, tint and grass mask from a world's paint rule */
+  TERR.paintVert = (x, z, h, up, rule, o) => { o.gm = 1; rule(x, z, h, up, fbm(x / 18, z / 18, 3), o); const w = o.w, tot = w[0] + w[1] + w[2] + w[3] + w[4] + w[5] + 1e-6; for (let k = 0; k < 6; k++) w[k] /= tot; return o; };
+  /* repaint the whole terrain from HG with a rule, then re-upload the mesh and the grass maps */
+  TERR.paint = rule => { for (let i = 0; i < N1 * N1; i++) P[i * 3 + 1] = HG[i];
+    for (let iz = 0; iz < N1; iz++) for (let ix = 0; ix < N1; ix++) { const i = iz * N1 + ix, hl = HG[iz * N1 + Math.max(0, ix - 1)], hr = HG[iz * N1 + Math.min(SEG, ix + 1)], hd = HG[Math.max(0, iz - 1) * N1 + ix], hu = HG[Math.min(SEG, iz + 1) * N1 + ix];
+      const nx = (hl - hr) / (2 * STEP), nz = (hd - hu) / (2 * STEP), l = Math.hypot(nx, 1, nz); Nn[i * 3] = nx / l; Nn[i * 3 + 1] = 1 / l; Nn[i * 3 + 2] = nz / l; }
+    const o = { w: [0, 0, 0, 0, 0, 0], c: [1, 1, 1], gm: 1 };
+    for (let i = 0; i < N1 * N1; i++) { TERR.paintVert(P[i * 3], P[i * 3 + 2], HG[i], Nn[i * 3 + 1], rule, o); const w = o.w;
+      SA[i * 4] = w[0]; SA[i * 4 + 1] = w[1]; SA[i * 4 + 2] = w[2]; SA[i * 4 + 3] = w[3]; SB[i * 2] = w[4]; SB[i * 2 + 1] = w[5]; C[i * 4] = o.c[0]; C[i * 4 + 1] = o.c[1]; C[i * 4 + 2] = o.c[2]; C[i * 4 + 3] = 1; GM[i] = Math.round(255 * clamp(w[0] * o.gm, 0, 1)); }
+    m.setPositions(P); m.setNormals(Nn); m.setColors(C); m.setVertexStream(pc.SEMANTIC_ATTR8, SA, 4); m.setVertexStream(pc.SEMANTIC_ATTR9, SB, 2); m.setIndices(idx); m.update();
+    if (TERR.onPaint) TERR.onPaint(); };
+  TERR.paint(valeRule);
   const tm = std({ roughness: 1, vc: true }); tm.setAttribute('splatA', pc.SEMANTIC_ATTR8); tm.setAttribute('splatB', pc.SEMANTIC_ATTR9);
   const LT = [[.96, 1.16, .7], [1.12, .98, .86], [1.02, .97, 1.08], [1.08, 1.02, .94], [1.22, 1.1, 1.0], [1, 1, 1]];
   for (const [k, t] of Object.entries({ tG: TX.grass, tGN: TX.grassN, tD: TX.dirt, tDN: TX.dirtN, tR: TX.rock, tRN: TX.rockN, tS: TX.sand, tC: TX.cobble, tCN: TX.cobbleN, tSn: TX.snow, tM: TX.macro })) tm.setParameter(k, t);
@@ -307,9 +317,16 @@ void getAlbedo(){vec2 pp=vPositionW.xz;tPP=pp;float mac=texture2D(tM,pp/190.).r,
   vec2 nG=texture2D(tGN,pp/7.5).xy*2.-1.,nD=texture2D(tDN,pp/4.5).xy*2.-1.,nR=texture2D(tRN,pp/11.).xy*2.-1.,nC=texture2D(tCN,pp/3.2).xy*2.-1.;
   vec2 tn=nG*wa.x*.7+nD*wa.y+nR*wa.z*1.3+nC*wb.x*1.2;vec3 N0=dVertexNormalW;vec3 Tg=normalize(vec3(1.,0.,0.)-N0*N0.x);vec3 Bg=cross(Tg,N0);
   dNormalW=normalize(N0+Tg*tn.x-Bg*tn.y);}`,
+    emissivePS: `uniform vec3 material_emissive;uniform float material_emissiveIntensity;uniform vec3 uLava;uniform float uCaus;
+void getEmission(){dEmission=vec3(0.);vec2 pp=vPositionW.xz;
+  if(uLava.y>0.){float mac3=texture2D(tM,pp/9.).b;float lv=smoothstep(uLava.x+2.4,uLava.x-.1,vPositionW.y);float crk=smoothstep(.56,.66,texture2D(tM,pp/7.).b)*tWA.z*smoothstep(uLava.x+9.,uLava.x+1.,vPositionW.y);
+    dEmission+=uLava.y*vec3(1.,.3,.05)*(lv*(.55+.45*mac3)+crk*.6)*(.8+.2*sin(uLava.z*1.7+vPositionW.x*.3));}
+  if(uCaus>0.){vec2 cq=pp*.3;float tt=uLava.z;vec2 a1=cq+vec2(tt*.31,tt*.17);vec2 a2=cq*1.31+vec2(-tt*.23,tt*.29);float s1=sin(a1.x+sin(a1.y*1.3))*sin(a1.y+sin(a1.x*1.1));float s2=sin(a2.x+sin(a2.y*1.2))*sin(a2.y+sin(a2.x*1.4));
+    float cs=pow(max(0.,1.-abs(s1+s2)*.6),5.);dEmission+=dAlbedo*uCaus*cs*vec3(.55,1.,.95)*1.7;}}`,
     glossPS: `void getGlossiness(){vec4 wa=tWA;vec2 wb=tWB;dGlossiness=1.-(wa.x*.96+wa.y*.9+wa.z*.82+wa.w*.97+wb.x*.78+wb.y*.6)+.0000001;}`
   });
-  TERR.mat = tm; TERR.e = draw(m, tm, { name: 'terrain', parent: app.root, cast: false });
+  tm.setParameter('uLava', [-99, 0, 0]); tm.setParameter('uCaus', 0); TERR.LT = LT;
+  TERR.mat = tm; TERR.mesh = m; TERR.e = draw(m, tm, { name: 'terrain', parent: app.root, cast: false });
 }
 /* lake */
 const WATER_MAT = std({ color: 0x1a4c66, roughness: .06, metalness: .05, normalMap: TX.waterN, opacity: .88, bump: .32 });
@@ -353,6 +370,6 @@ float hAt(vec2 w){vec2 g=(w+WSZ*.5)/STP;vec2 i=floor(g);vec2 f=g-i;float a=textu
   });
   const e = draw(m, mat, { name: 'grass', parent: app.root, cast: false }); e.render.meshInstances[0].cull = false;
   const prim = m.primitive[0]; const per = I.length;
-  return { e, mat, set(n) { GRASS.n = n; prim.count = n * per; } };
+  return { e, mat, set(n) { GRASS.n = n; prim.count = n * per; }, refresh() { let d = hm.lock(); d.set(HG); hm.unlock(); d = gm.lock(); d.set(GM); gm.unlock(); } };
 })();
-grass.set(GRASS.n);
+grass.set(GRASS.n); TERR.onPaint = () => grass.refresh();

@@ -4,7 +4,7 @@ An open-world ninja and wizard adventure that runs in the browser, phone first.
 
 **Play:** https://a20978236-coder.github.io/shadow-vale/
 
-**New PlayCanvas version (in progress):** https://a20978236-coder.github.io/shadow-vale/pc/. Stage 1 has the vale, all three heroes, movement, combat and co-op. See [pc/README.md](pc/README.md).
+**New PlayCanvas version (in progress):** https://a20978236-coder.github.io/shadow-vale/pc/. It now has the vale, all three heroes, movement, combat, co-op and the four portal realms with their trials and bosses. See [pc/README.md](pc/README.md).
 
 - Grapple, glide, climb ledges, swim, and fight with free-flow combos.
 - Four portal worlds west of town: Emberfall, Frostveil, Skyreach and the underwater Drowned Deep. Each has a multi-stage trial that ends in a special boss mission:

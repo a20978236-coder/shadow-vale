@@ -97,7 +97,7 @@ function tryScramble() { const ax = Math.sin(P.head), az = Math.cos(P.head), fx 
 const GRAV = 18, WALK = 1.8, RUNS = { ninja: 6.6, wizard: 5.7, knight: 6.1 }, AGI = { ninja: 1.12, wizard: .95, knight: .86 };
 const MV = { air: { ninja: 2, wizard: 1, knight: 1 }, spr: { ninja: .3, wizard: .22, knight: .26 } };
 function airJumpsLeft() { return (P.airJ | 0) < (MV.air[P.cls] || 1); }
-function mvAirJump() { if (P.state === 'dash' || P.state === 'lunge' || P.state === 'ult' || P.swim || P.glide) return false;
+function mvAirJump() { if (P.state === 'dash' || P.state === 'lunge' || P.state === 'ult' || P.swim || P.glide) return false; if (G.uw) return uwStroke();
   if ((P.coy || 0) > 0 && !P.jumped && P.vel.y <= .5) { P.coy = 0; P.jumpT = .01; return true; }
   if (P.vel.y < 0) { const h = P.pos.y - surfaceAt(P.pos.x, P.pos.z, P.pos.y); if (h < Math.max(.35, -P.vel.y * .11)) { P.jbuf = .2; return true; } }
   if (airJumpsLeft() && (P.state === 'free' || P.state === 'attack' || P.state === 'throw')) { P.airJ = (P.airJ | 0) + 1; doAirJump(); return true; }
@@ -128,21 +128,22 @@ function onLand(vy) { const imp = -vy; mvLand(imp);
   if (imp > 12.5 && !P.dive && !P.plunge) { if (P.spd > 3) { P.rollT = .62; P.landT = 0; P.spd = Math.max(P.spd, 5); } else P.spd *= .2; }
   if (imp > 3) SFX.land(clamp(imp / 14, .2, 1)); if (imp > 6) puff(vec(P.pos.x, P.pos.y + .1, P.pos.z), Math.round(imp / 2), [.42, .38, .34], .8, .3); if (imp > 14) G.shake = Math.max(G.shake, .2);
   P.plunge = false; P.glide = false; P.dive = false; if (P.state === 'plunge') P.state = 'free'; }
-function groundLoco(dt, dir, im, k) { const sw = P.swim, RUN = (sw ? 2.5 : RUNS[P.cls] * (1 + (P.spr || 0) * (MV.spr[P.cls] || .25))) * k, WK = sw ? 1.1 : WALK; let tgt = 0;
+function groundLoco(dt, dir, im, k) { const sw = P.swim, RUN = (sw ? 2.5 : RUNS[P.cls] * (1 + (P.spr || 0) * (MV.spr[P.cls] || .25))) * k * (G.uw ? .88 : 1), WK = sw ? 1.1 : WALK; let tgt = 0;
   if (im > .12) tgt = im < .55 ? WK * im / .55 : lerp(WK, RUN, (im - .55) / .45);
   if (!sw && P.pos.y - terrainH(P.pos.x, P.pos.z) < .1) { const e = .6, dx = (terrainH(P.pos.x + e, P.pos.z) - terrainH(P.pos.x - e, P.pos.z)) / (2 * e), dz = (terrainH(P.pos.x, P.pos.z + e) - terrainH(P.pos.x, P.pos.z - e)) / (2 * e), sl = Math.hypot(dx, dz);
     if (sl > 1.08) { P.slide = Math.min(1, P.slide + dt * 5); const gx = -dx / sl, gz = -dz / sl, v = 4 + (sl - 1.08) * 8; const kk = 1 - Math.exp(-3.5 * dt); P.vel.x += (gx * v + dir.x * im * 1.4 - P.vel.x) * kk; P.vel.z += (gz * v + dir.z * im * 1.4 - P.vel.z) * kk;
       P.spd = Math.hypot(P.vel.x, P.vel.z); P.head = turnTo(P.head, Math.atan2(P.vel.x, P.vel.z), 6, dt); P.turnW = 0; P.accL = lerp(P.accL, 0, .1);
       if (Math.random() < .5) smoke.emit(P.pos.x + rnd(-.3, .3), P.pos.y + .1, P.pos.z + rnd(-.3, .3), rnd(-.5, .5), rnd(.3, .8), rnd(-.5, .5), .8, .3, 1, .5, .45, .4, 0, 1.5, .5); return; } }
   P.slide = Math.max(0, P.slide - dt * 4);
+  const ice = !sw && REALM && REALM.iceAt && P.pos.y < .5 && REALM.iceAt(P.pos.x, P.pos.z); P.ice = ice;
   if (tgt > 0) { const ax = P.pos.x + Math.sin(P.head) * .9, az = P.pos.z + Math.cos(P.head) * .9; tgt *= clamp(1 - (terrainH(ax, az) - terrainH(P.pos.x, P.pos.z)) / .9 * .5, .5, 1.12); }
   if (P.landT > 0) tgt *= 1 - P.landAmt * .8; if (P.jumpT > 0) tgt *= .6;
   let tw = 0; P.skid = Math.max(0, P.skid - dt);
   if (im > .12) { const hd = Math.atan2(dir.x, dir.z), ad = angDiff(P.head, hd);
     if (P.spd > 4.2 && Math.abs(ad) > 2.2) { P.spd = Math.max(0, P.spd - 34 * dt); P.skid = .22; if (P.spd < 1.3) P.head = hd; }
-    else { const rate = lerp(15, 5.4, clamp(P.spd / 6.6, 0, 1)) * (AGI[P.cls] || 1) * (sw ? .45 : 1), st = clamp(ad, -rate * dt, rate * dt); P.head += st; tw = st / Math.max(dt, 1e-3); } }
+    else { const rate = lerp(15, 5.4, clamp(P.spd / 6.6, 0, 1)) * (AGI[P.cls] || 1) * (ice ? .55 : 1) * (sw ? .45 : 1), st = clamp(ad, -rate * dt, rate * dt); P.head += st; tw = st / Math.max(dt, 1e-3); } }
   P.turnW = lerp(P.turnW, tw, 1 - Math.exp(-10 * dt));
-  const prev = P.spd, acc = (P.spd < tgt ? (P.spd < WALK ? 14 : 9.5) : (tgt < .1 ? 21 : 13)) * (AGI[P.cls] || 1) * (sw ? .45 : 1); if (tgt > 1) { if (P.brk > .12) P.brk = .12; } else if (tgt < .1 && P.spd > 3.6 && !(P.brk > 0) && !sw && P.state === 'free') { P.brk = .32; P.brkA = clamp((P.spd - 2.5) / 4, .4, 1); if (P.spd > 5) puff(vec(P.pos.x + Math.sin(P.head) * .3, P.pos.y + .05, P.pos.z + Math.cos(P.head) * .3), 3, [.42, .38, .34], .5, .25); } P.spd = P.spd < tgt ? Math.min(tgt, P.spd + acc * dt) : Math.max(tgt, P.spd - acc * dt);
+  const prev = P.spd, acc = (P.spd < tgt ? (P.spd < WALK ? 14 : 9.5) : (tgt < .1 ? 21 : 13)) * (AGI[P.cls] || 1) * (ice ? .4 : 1) * (sw ? .45 : 1) * (G.uw ? .75 : 1); if (tgt > 1) { if (P.brk > .12) P.brk = .12; } else if (tgt < .1 && P.spd > 3.6 && !(P.brk > 0) && !sw && !ice && P.state === 'free') { P.brk = .32; P.brkA = clamp((P.spd - 2.5) / 4, .4, 1); if (P.spd > 5 && !G.uw) puff(vec(P.pos.x + Math.sin(P.head) * .3, P.pos.y + .05, P.pos.z + Math.cos(P.head) * .3), 3, [.42, .38, .34], .5, .25); } P.spd = P.spd < tgt ? Math.min(tgt, P.spd + acc * dt) : Math.max(tgt, P.spd - acc * dt);
   P.accL = lerp(P.accL, clamp((P.spd - prev) / Math.max(dt, 1e-3) / 10, -1, 1), 1 - Math.exp(-6 * dt));
   P.vel.x = Math.sin(P.head) * P.spd; P.vel.z = Math.cos(P.head) * P.spd;
   if (im > .35 && P.spd > 1.4 && P.state === 'free' && !sw) { tryVault(); if (!P.vault && im > .6 && P.spd > 2.2 && P.jumpT <= 0) tryScramble(); } }
@@ -196,9 +197,9 @@ function updatePlayer(dt) {
     if (P.throwT > (wiz ? .3 : .22)) P.state = 'free'; }
   if (!loco && !P.glide) { const hs = Math.hypot(P.vel.x, P.vel.z); P.spd = hs; if (hs > .3) P.head = Math.atan2(P.vel.x, P.vel.z); P.turnW = lerp(P.turnW, 0, .2); }
   if (P.rollT > 0) { P.rollT -= dt; const rs = Math.max(P.spd, 4.5); P.vel.x = Math.sin(P.head) * rs; P.vel.z = Math.cos(P.head) * rs; P.spd = rs; loco = false; }
-  if (P.glide) glidePhys(dt, dir, im); else if (loco) { if (!P.air) groundLoco(dt, dir, im, P.state === 'throw' ? .45 : 1); else airLoco(dt, dir, im); }
-  if (!P.glide && !(P.state === 'dash' && P.air)) P.vel.y -= GRAV * dt * (P.air && P.vel.y < 0 ? 1.3 : 1); if (P.vel.y < -44) P.vel.y = -44;
-  if (G.view === '1p' && !P.glide && (P.state === 'free' || P.state === 'throw')) P.yaw = cam.yaw; else if ((P.state === 'free' || P.rollT > 0) && !P.glide) P.yaw = turnTo(P.yaw, P.head, P.air ? 5 : 20, dt);
+  if (P.glide) glidePhys(dt, dir, im); else if (loco) { if (!P.air) groundLoco(dt, dir, im, P.state === 'throw' ? .45 : 1); else airLoco(dt, dir, im); } if (G.uw && P.air && !P.glide && !P.plunge) uwDrag(dt, im);
+  if (!P.glide && !(P.state === 'dash' && P.air)) P.vel.y -= GRAV * dt * (G.uw ? .3 : P.air && P.vel.y < 0 ? 1.3 : 1); { const fl = G.uw && !P.plunge && !P.dive ? -lerp(4.2, 2.2, clamp(Math.hypot(P.vel.x, P.vel.z) / 5, 0, 1)) : -44; if (P.vel.y < fl) P.vel.y = G.uw ? lerp(P.vel.y, fl, .2) : fl; }
+  if (G.view === '1p' && !P.glide && (P.state === 'free' || P.state === 'throw')) P.yaw = cam.yaw; else if ((P.state === 'free' || P.rollT > 0) && !P.glide) P.yaw = turnTo(P.yaw, P.head, P.air ? (G.uw ? 3.6 : 5) : 20, dt);
   P.bank = lerp(P.bank, P.glide ? clamp(-P.turnW * .45, -.5, .5) : (!P.air ? clamp(-P.turnW * P.spd * .032, -.24, .24) : 0), 1 - Math.exp(-(P.glide ? 4 : 8) * dt));
   const tH = terrainH(P.pos.x, P.pos.z), lk = inLake(P.pos.x, P.pos.z); P.swim = !P.air && lk && tH < -1.75; const wade = !P.swim && tH < -.6 && lk && !P.air; if (wade) { P.vel.x *= .55; P.vel.z *= .55; P.spd = Math.min(P.spd, 3); if (Math.random() < .2 && P.spd > 1) glows.emit(P.pos.x, 0, P.pos.z, rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1), .5, .3, .1, .6, .8, 1); }
   P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; const bx = P.pos.x, bz = P.pos.z; collide(P.pos, P.pos.y, .4);
@@ -209,7 +210,7 @@ function updatePlayer(dt) {
   else if (!P.air && P.pos.y - g < .6 && P.vel.y <= 0) { P.pos.y = g; P.vel.y = 0; }
   else { P.air = true; P.airT += dt; }
   if (P.air && !P.glide && !P.gr && P.state === 'free' && P.vel.y < 2.5 && P.airT > .06 && P.rollT <= 0) tryLedge(dir, im);
-  if (P.pos.y < -20) { placeAt(G.checkpoint, P.yaw); hurtPlayer(14); } }
+  if (P.pos.y < (REALM ? REALM.voidY : -20)) fellOut(); }
 
 /* poses for the player hero */
 function poseNinja(b) { const st = P.state;
@@ -220,7 +221,7 @@ function poseNinja(b) { const st = P.state;
   if (P.gr) { b.armR.rotation.x -= 2.5; b.armR.rotation.z -= .2; b.armL.rotation.x += .4; b.thighL.rotation.x -= .5; b.shinL.rotation.x += .9; b.thighR.rotation.x += .2; b.shinR.rotation.x += .5; }
   else if (P.vault) { const u = clamp(P.vault.t / P.vault.dur, 0, 1), e = Math.sin(Math.PI * u); b.armL.rotation.x -= 1.1 * e; b.armR.rotation.x -= 1.1 * e; b.thighL.rotation.x -= 1.3 * e; b.thighR.rotation.x -= .9 * e; b.shinL.rotation.x += 1.6 * e; b.shinR.rotation.x += 1.3 * e; b.spine.rotation.x += .5 * e; }
   else if (P.glide) { const fl = Math.sin(P.t * 8.5) * .05, sw = Math.sin(P.t * 2.6); b.armL.rotation.z += 1.35 + fl; b.armR.rotation.z -= 1.35 + fl; b.armL.rotation.x -= .25; b.armR.rotation.x -= .25; b.foreL.rotation.x -= .12; b.foreR.rotation.x -= .12; b.thighL.rotation.x += .18 + sw * .1; b.thighR.rotation.x += .1 - sw * .1; b.shinL.rotation.x += .25 + .1 * Math.max(0, sw); b.shinR.rotation.x += .15; b.head.rotation.x -= .75; b.spine.rotation.x -= .1; b.chest.rotation.z += P.bank * .3; }
-  else if (P.air && st === 'free' && P.rollT <= 0) { const k = clamp((P.vel.y + 7) / 9, 0, 1), pd = (1 - k) * clamp(P.airT - .4, 0, 1), q = Math.sin(P.t * 7);
+  else if (P.air && st === 'free' && P.rollT <= 0 && !P.uwS && !P.skyF) { const k = clamp((P.vel.y + 7) / 9, 0, 1), pd = (1 - k) * clamp(P.airT - .4, 0, 1), q = Math.sin(P.t * 7);
     b.thighL.rotation.x -= lerp(.25, .75, k) + q * .22 * pd; b.thighR.rotation.x += lerp(.1, -.2, k) - q * .22 * pd; b.shinL.rotation.x += lerp(.4, 1.1, k) + Math.max(0, q) * .3 * pd; b.shinR.rotation.x += lerp(.2, .55, k) + Math.max(0, -q) * .3 * pd;
     b.armL.rotation.z += lerp(.95, .45, k) + Math.sin(P.t * 5) * .08 * pd; b.armR.rotation.z -= lerp(.95, .45, k) + Math.sin(P.t * 5 + 1) * .08 * pd; b.armL.rotation.x -= .3 * k; b.spine.rotation.x += .12 * k - .08 * (1 - k); b.head.rotation.x += .1 * (1 - k); if (P.plunge) { b.armR.rotation.x -= 2.6; b.spine.rotation.x += .4; } } }
 function poseWizard(b) { const st = P.state;
@@ -231,7 +232,7 @@ function poseWizard(b) { const st = P.state;
   if (P.gr) { b.armL.rotation.x += .7; b.thighL.rotation.x -= .3; b.thighR.rotation.x += .2; }
   else if (P.vault) { const e = Math.sin(Math.PI * clamp(P.vault.t / P.vault.dur, 0, 1)); b.thighL.rotation.x -= .8 * e; b.thighR.rotation.x -= .5 * e; b.spine.rotation.x += .4 * e; }
   else if (P.glide) { b.armL.rotation.z += .5; b.head.rotation.x -= .7; b.thighL.rotation.x += .2; b.thighR.rotation.x += .2; b.book.position.y += .12; }
-  else if (P.air && st === 'free' && P.rollT <= 0) { const k = clamp((P.vel.y + 7) / 9, 0, 1); b.thighL.rotation.x -= lerp(.15, .45, k); b.thighR.rotation.x -= .15; b.hips.position.y += .05; b.armL.rotation.z += lerp(.5, .2, k); b.spine.rotation.x += .1 * k; } }
+  else if (P.air && st === 'free' && P.rollT <= 0 && !P.uwS && !P.skyF) { const k = clamp((P.vel.y + 7) / 9, 0, 1); b.thighL.rotation.x -= lerp(.15, .45, k); b.thighR.rotation.x -= .15; b.hips.position.y += .05; b.armL.rotation.z += lerp(.5, .2, k); b.spine.rotation.x += .1 * k; } }
 function swimPose(b, wiz, sp) { const mv = clamp(sp / 1.2, 0, 1), tr = 1 - mv, ph = P.phase, sL = ph % TAU, sR = (ph + Math.PI) % TAU, tt = P.t * 3.6;
   if (!wiz) { b.armL.rotation.x += sL * mv + (Math.sin(tt) * .3 - .25) * tr; b.armR.rotation.x += sR * mv + (Math.sin(tt + 1) * .3 - .25) * tr; b.armL.rotation.z += .2 * mv + (.85 + Math.sin(tt) * .25) * tr; b.armR.rotation.z -= .2 * mv + (.85 + Math.sin(tt) * .25) * tr;
     b.foreL.rotation.x -= .35 * mv; b.foreR.rotation.x -= .35 * mv; const k = Math.sin(ph * 3); b.thighL.rotation.x += k * .28 * mv + Math.sin(P.t * 4) * .45 * tr; b.thighR.rotation.x -= k * .28 * mv + Math.sin(P.t * 4 + 2) * .45 * tr;
@@ -254,11 +255,11 @@ function stancePose(b, wiz, ground, sp, dt) {
   if (P.state !== 'free') { P.brk = 0; P.skid = 0; }
   if (P.brk > 0 && ground) { P.brk -= dt; const tt = .32 - P.brk, k = (P.brkA || 1) * sm01(tt / .06) * (1 - sm01((tt - .18) / .14)); brakePose(b, P.cls, k); }
   if (P.skid > 0 && ground) skidPose(b, P.cls, clamp(P.skid / .22, 0, 1)); }
-function footstep() { const hard = Math.hypot(P.pos.x - TOWN.x, P.pos.z - TOWN.z) < TOWN.r - 6 || P.pos.y - terrainH(P.pos.x, P.pos.z) > .4 || Math.max(Math.abs(P.pos.x - CASTLE.x), Math.abs(P.pos.z - CASTLE.z)) < 26;
+function footstep() { const hard = REALM ? REALM.hard(P.pos.x, P.pos.z) || P.pos.y - terrainH(P.pos.x, P.pos.z) > .4 : Math.hypot(P.pos.x - TOWN.x, P.pos.z - TOWN.z) < TOWN.r - 6 || P.pos.y - terrainH(P.pos.x, P.pos.z) > .4 || Math.max(Math.abs(P.pos.x - CASTLE.x), Math.abs(P.pos.z - CASTLE.z)) < 26;
   SFX.step(clamp(P.spd / 6, .25, 1), hard); if (P.spd > 4 && !hard && Math.random() < .7) for (let i = 0; i < 3; i++) smoke.emit(P.pos.x + rnd(-.2, .2), P.pos.y + .08, P.pos.z + rnd(-.2, .2), rnd(-.4, .4), rnd(.2, .5), rnd(-.4, .4), .7, .25, .9, .46, .4, .34, 0, 1.5, .5); }
 function splash() { for (let i = 0; i < 5; i++) glows.emit(P.pos.x + rnd(-.5, .5), -.05, P.pos.z + rnd(-.5, .5), rnd(-1, 1), rnd(1, 2.2), rnd(-1, 1), .45, .14, .04, .75, .88, 1, 6, 0); if (P.spd > .4) SFX.step(.3, false); }
 function posePlayer(dt) { const r = P.rig, b = r.b, wiz = P.cls === 'wizard';
-  if (P.state === 'dead' && G.mode !== 'title') { if (!P.rag) P.rag = makeRag(r, P.vel.x * .5 + (P.lastHitX || 0), P.vel.z * .5 + (P.lastHitZ || 0)); stepRag(P.rag, dt); applyRag(r, P.rag); clothStep(r, dt); r.sync(); return; } P.rag = null; r.reset();
+  if (P.state === 'dead' && G.mode !== 'title') { if (!P.rag) P.rag = makeRag(r, P.vel.x * .5 + (P.lastHitX || 0), P.vel.z * .5 + (P.lastHitZ || 0)); stepRag(P.rag, dt); applyRag(r, P.rag); clothStep(r, dt); r.sync(); return; } P.rag = null; r.reset(); P.uwS = uwSwimming();
   const ground = !P.air && !P.glide && !P.gr && !P.vault; const sp = ground ? P.spd : 0;
   const turnStep = ground && !P.swim && P.slide < .3 && P.spd < .8 && P.state === 'free' ? Math.min(1.1, Math.abs(P.turnW) * .4) : 0, sp2 = Math.max(P.slide > .3 ? 0 : sp, turnStep);
   if (P.swim) { P.phase += dt * (2.4 + sp * 1.3); const sg = Math.sin(P.phase) >= 0 ? 1 : -1; if (sg !== P.lastSgn) { P.lastSgn = sg; splash(); } }
@@ -271,18 +272,18 @@ function posePlayer(dt) { const r = P.rig, b = r.b, wiz = P.cls === 'wizard';
   let rollP = 0; if (P.rollT > 0) { const u = 1 - P.rollT / .62, e = Math.sin(Math.PI * u); rollP = TAU * easeIO(u); b.thighL.rotation.x -= 1.7 * e; b.thighR.rotation.x -= 1.6 * e; b.shinL.rotation.x += 2.2 * e; b.shinR.rotation.x += 2.2 * e; b.spine.rotation.x += .8 * e; b.head.rotation.x += .6 * e; b.armL.rotation.x -= 1 * e; b.armR.rotation.x -= 1 * e; }
   if (P.hurtT > 0) { const h = P.hurtT / .3; b.spine.rotation.x -= .35 * h; b.head.rotation.x -= .3 * h; }
   if (P.slide > 0) { const k = P.slide; b.hips.position.y -= .22 * k; b.thighL.rotation.x -= .75 * k; b.thighR.rotation.x += .25 * k; b.armL.rotation.z += .75 * k; if (!wiz) { b.shinL.rotation.x += .35 * k; b.shinR.rotation.x += 1.25 * k; b.armR.rotation.z -= .75 * k; } b.armL.rotation.x -= .3 * k; b.spine.rotation.x += .18 * k; b.spine.rotation.y += .35 * k; b.head.rotation.y -= .3 * k; }
-  if (P.swim) swimPose(b, wiz, sp); if (P.ledge) ledgePose(b, wiz); stancePose(b, wiz, ground, sp, dt);
+  if (P.swim) swimPose(b, wiz, sp); if (P.ledge) ledgePose(b, wiz); uwPlayerPose(b, wiz, ground, sp, dt); stancePose(b, wiz, ground, sp, dt);
   { const st = 1 - clamp(sp / 1.6, 0, 1); if (ground && !P.swim) { b.chest.rotation.x += Math.sin(P.t * (2 + P.fat * 2.2)) * (.012 + .035 * P.fat) * st; b.spine.rotation.x += .1 * P.fat * st; } }
   { let tgt = 0; if (G.view !== '1p' && (P.state === 'free' || P.state === 'throw') && !P.glide && !P.swim && !P.ledge && G.mode === 'play') { let best = 10; for (const e of G.enemies) { if (e.dead) continue; const d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (d < best) { best = d; tgt = angDiff(P.yaw, Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z)); } }
       if (best >= 10) { const d = angDiff(P.yaw, cam.yaw); tgt = Math.abs(d) < 1.9 ? d : 0; } } P.look = lerp(P.look || 0, clamp(tgt, -1.1, 1.1), 1 - Math.exp(-5 * dt)); b.head.rotation.y += P.look * .62; b.chest.rotation.y += P.look * .22; }
   { const key = P.cls + P.state + (P.atk ? P.atk.k + '|' + (P.atk.id || (P.atk.id = Math.random())) : '') + (P.air ? 'a' : '') + (P.glide ? 'g' : '') + (P.swim ? 's' : '') + (P.ledge ? 'l' + P.ledge.ph : '') + (P.vault ? 'v' : '') + (P.rollT > 0 ? 'r' : '') + (P.gr ? 'h' : '') + (P.slide > .3 ? 'd' : '') + (P.jumpT > 0 ? 'j' : '') + (P.skid > 0 ? 'k' : '');
-    (P.anim || (P.anim = {})).rate = P.state === 'attack' || P.state === 'dash' || P.state === 'lunge' || P.state === 'throw' ? 20 : 13; animPost(r, P.anim, key, dt, P.vel.x, P.vel.z, P.yaw, P.glide || P.swim ? .4 : 1); }
+    (P.anim || (P.anim = {})).rate = P.state === 'attack' || P.state === 'dash' || P.state === 'lunge' || P.state === 'throw' ? 20 : P.uwS || P.uwK > .5 ? 7 : 13; animPost(r, P.anim, key, dt, P.vel.x, P.vel.z, P.yaw, P.glide || P.swim || P.uwS ? .4 : 1); }
   if (ground && !P.swim && P.slide < .3 && P.rollT <= 0 && !P.ledge && P.state !== 'dead' && P.state !== 'ult' && P.state !== 'dash' && (G.view !== '1p' || G.mode === 'title')) { footIK(b, wiz, dt);
     if (P.pos.y - terrainH(P.pos.x, P.pos.z) < .1) { const hx = Math.sin(P.yaw) * .8, hz = Math.cos(P.yaw) * .8, up = (terrainH(P.pos.x + hx, P.pos.z + hz) - terrainH(P.pos.x - hx, P.pos.z - hz)) / 1.6; b.spine.rotation.x += clamp(up * .45, -.16, .24) * clamp(sp / 1.6, 0, 1); } }
   else { P.hipIK = lerp(P.hipIK, 0, .2); P.ikL = lerp(P.ikL, 0, .2); P.ikR = lerp(P.ikR, 0, .2); }
   if (P.flipT > 0 && P.cls === 'ninja' && P.air) { P.flipT = Math.max(0, P.flipT - dt); const u = 1 - P.flipT / .46; b.hips.rotation.x -= TAU * easeIO(u); }
-  const tp = P.gr ? .35 : P.glide ? clamp(1.25 - P.gp * .6, 1.05, 1.75) : P.swim ? (sp > .5 ? 1.2 : .12) : 0; P.pitch = lerp(P.pitch, tp, 1 - Math.exp(-8 * dt));
-  r.pos.set(P.pos.x, P.pos.y + PIV + (P.swim ? .2 * clamp(sp / 1.2, 0, 1) - .06 + Math.sin(P.t * 2.2) * .04 : 0), P.pos.z); r.rot.x = P.pitch + rollP; r.rot.y = P.yaw + P.spin; r.rot.z = P.bank;
+  const tp = P.gr ? .35 : P.glide ? clamp(1.25 - P.gp * .6, 1.05, 1.75) : P.swim ? (sp > .5 ? 1.2 : .12) : P.uwS ? P.uwP : P.skyF ? 1.25 : 0; P.pitch = lerp(P.pitch, tp, 1 - Math.exp(-(P.uwS ? 4.5 : 8) * dt));
+  r.pos.set(P.pos.x, P.pos.y + PIV + (P.swim ? .2 * clamp(sp / 1.2, 0, 1) - .06 + Math.sin(P.t * 2.2) * .04 : 0) + (P.uwY || 0), P.pos.z); r.rot.x = P.pitch + rollP; r.rot.y = P.yaw + P.spin; r.rot.z = P.bank + (P.uwR || 0);
   r.visible = G.view !== '1p' || G.mode === 'title'; if (r.visible) clothStep(r, dt);
   P.blink = (P.blink || 0) - dt; const fl = P.blink > 0 && P.state !== 'ult' ? (Math.sin(P.t * 50) > 0 ? .3 : 0) : 0; r.mat.U.set('uFlash', [fl, fl * .1, fl * .1]);
   if (wiz) { const cast = P.state === 'attack' || P.state === 'throw' || P.state === 'ult'; handGlow.scale = .42 + (cast ? .35 : 0) + Math.sin(P.t * 6) * .05; setSprCol(handGlow, P.state === 'throw' ? 0xff9a4a : 0xb08cff);
@@ -304,7 +305,7 @@ function wizEnemyPose(e, amp) { const b = e.rig.b, d = e.def; gaitW(e.rig, G.t +
   else if (e.state === 'recover') { const w = 1 - clamp(e.t / .5, 0, 1); b.armL.rotation.x += 1.15 * w; b.spine.rotation.x += .2 * w; }
   else if (e.state === 'stagger') { const w = 1 - clamp(e.t / e.stag, 0, 1); b.spine.rotation.x -= .4 * w; b.head.rotation.x -= .3 * w; } }
 function teleShow(e, u, half, col, x, z, s, yaw) { const T = e.tele; T.visible = true; T.u('uFill', u); T.u('uT', G.t); T.u('uHalf', half); T.u('uCol', hexLin(col)); T.set(x, e.y + .06, z, s, yaw); }
-function updateEnemy(e, dt) { const d = e.def, b = e.rig.b, M = e.mat.U;
+function updateEnemy(e, dt) { if (e.scr && !e.dead && !e.mirror && e.scr(e, dt)) return; const d = e.def, b = e.rig.b, M = e.mat.U;
   e.flash = Math.max(0, e.flash - dt * 11); M.set('uFlash', [e.flash * .34, e.flash * .22, e.flash * .2]);
   if (e.dead) { e.deadT += dt; M.set('uDis', clamp((e.deadT - .75) * 1.3, 0, 1.3)); e.rig.pos.set(e.pos.x, e.y, e.pos.z); if (!e.rag) e.rag = makeRag(e.rig, e.knock.x * .9 + e.vel.x * .5, e.knock.z * .9 + e.vel.z * .5); stepRag(e.rag, dt); applyRag(e.rig, e.rag); clothStep(e.rig, dt); e.rig.sync();
     e.warn = false; if (e.cls !== 'ninja') e.kat.visible = false; if (e.deadT > 1.75) releaseEnemy(e); return; }
@@ -357,7 +358,7 @@ function updateEnemy(e, dt) { const d = e.def, b = e.rig.b, M = e.mat.U;
   animPost(R, e.anim || (e.anim = {}), e.state + (e.state === 'wind' && e.type === 'boss' ? e.swings : ''), dt, e.vel.x, e.vel.z, e.yaw, .7);
   R.pos.set(e.pos.x, e.y, e.pos.z); R.rot.x = 0; R.rot.y = e.yaw; R.rot.z = 0; if (camera.position.distanceToSquared(e.pos) < 3600) clothStep(R, dt); R.sync(); }
 function enemyOverlays() { OVL.warn.begin(); OVL.bars.begin();
-  for (const e of G.enemies) { if (e.dead) continue; const d = e.def;
+  for (const e of G.enemies) { if (e.dead || e.scr) continue; const d = e.def;
     if (e.warn) { const s = .25 + Math.sin(G.t * 30) * .03, c = e.warnType === 'c' ? hexLin(0x7fe6ff) : hexLin(0xff3a3a); OVL.warn.quad(e.pos.x, e.y + 2.3 * d.scale, e.pos.z, s, s, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, 1); }
     if (e.hp < e.max) { const y = e.y + 2.05 * d.scale + .12, f = Math.max(.001, e.hp / e.max); OVL.bars.quad(e.pos.x, y, e.pos.z, .45, .035, 0, 0, 0, .6);
       const cx = e.pos.x - camRight.x * .45 * (1 - f), cy = y - camRight.y * .45 * (1 - f), cz = e.pos.z - camRight.z * .45 * (1 - f); OVL.bars.quad(cx, cy, cz, .45 * f, .035, 1, .1, .06, 1); } }
@@ -372,7 +373,7 @@ function strike(e, dist, toYaw) { const d = e.def; e.tele.visible = false; e.war
 
 /* ================= shrines + objectives ================= */
 function shrinePure(s) { s.state = 'pure'; for (const c of s.crys) c.e.render.meshInstances[0].material = MAT.crysPure; s.beamM.emissive = colHex(0x6fe8ff); s.beamM.update(); s.ringM.emissive = colHex(0x6fe8ff); s.ringM.update(); }
-function updateShrines(dt) { for (const s of SHRINES) { const pulse = .5 + .5 * Math.sin(G.t * 3 + s.i);
+function updateShrines(dt) { if (REALM) return; for (const s of SHRINES) { const pulse = .5 + .5 * Math.sin(G.t * 3 + s.i);
     if (s.state === 'corrupt') { s.beamM.opacity = s.ready ? .18 + .2 * pulse : .22 + .08 * pulse; s.ringM.opacity = .4 + .3 * pulse; for (const c of s.crys) c.ry += dt * (s.ready ? 1.5 : .3);
       if (s.ready && Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 7 && Math.abs(P.pos.y - s.h) < 4 && P.state !== 'dead') { s.state = 'cleansing'; s.t = 0; SFX.cleanse(); } }
     else if (s.state === 'cleansing') { s.t += dt; for (const c of s.crys) c.ry += dt * 6; if (Math.random() < .8) glows.emit(s.x + rnd(-2, 2), s.h + rnd(0, 5), s.z + rnd(-2, 2), 0, rnd(2, 5), 0, 1, .4, .05, .6, .95, 1);
@@ -440,12 +441,12 @@ function placeAt(p, yaw) { G.snap = true; P.pos.copy(p); P.pos.y = surfaceAt(p.x
 function resetCombat() { for (const e of [...G.enemies]) releaseEnemy(e); for (const c of CAMPS) c.active = false; for (const s of shots) { s.on = false; s.mesh.show(false); } for (const m of meteors) { m.on = false; m.s.visible = false; }
   Object.assign(G, { combo: 0, comboT: 0, timeScale: 1, hitStop: 0, shake: 0, ultActive: false, boss: null, deadT: 0, slowT: 0 }); Object.assign(P, { hp: 100, state: 'free', inv: 1, atk: null, step: 0, gap: 0, dashCd: 0, stars: 3, starT: 0, hurtT: 0, ult: null, spin: 0, plunge: false, lunge: null, rag: null });
   $('boss').classList.add('hide'); $('combo').classList.remove('on'); $('ultFx').classList.remove('on'); lastCombo = -1; for (const k in hud) delete hud[k]; }
-function newGame() { resetCombat(); for (const s of SHRINES) { s.state = 'corrupt'; s.ready = false; for (const c of s.crys) c.e.render.meshInstances[0].material = MAT.crysCorrupt; s.beamM.emissive = colHex(0xff2a4a); s.beamM.update(); s.ringM.emissive = colHex(0xff2a4a); s.ringM.update(); }
+function newGame() { if (REALM) { WARP.on = false; warpEl.style.opacity = '0'; switchWorld('vale'); } RS = {}; resetCombat(); for (const s of SHRINES) { s.state = 'corrupt'; s.ready = false; for (const c of s.crys) c.e.render.meshInstances[0].material = MAT.crysCorrupt; s.beamM.emissive = colHex(0xff2a4a); s.beamM.update(); s.ringM.emissive = colHex(0xff2a4a); s.ringM.update(); }
   for (const c of CAMPS) { c.alive = c.comp.length; c.cleared = false; c.rt = 0; } Object.assign(G, { phase: 0, won: false, kills: 0, playT: 0, ult: 0 }); G.checkpoint.set(FOUNT.x, FOUNT.y, FOUNT.z + 7); }
 function startGame() { auInit(); newGame(); placeAt(STARTP, Math.atan2(RD.x, RD.z)); G.mode = 'play'; for (const id of ['title', 'over', 'pause', 'win']) $(id).classList.add('hide'); $('hud').classList.remove('hide'); hintI = 0; hintT = 1.5; perf.skip = 3; }
 function rise() { resetCombat(); placeAt(G.checkpoint, cam.yaw); G.mode = 'play'; $('over').classList.add('hide'); $('hud').classList.remove('hide'); }
 function togglePause() { if (G.mode === 'play') { G.mode = 'pause'; $('pause').classList.remove('hide'); $('hud').classList.add('hide'); } else if (G.mode === 'pause' && !$('win').classList.contains('hide')) { } else if (G.mode === 'pause') { G.mode = 'play'; $('pause').classList.add('hide'); $('hud').classList.remove('hide'); } }
-function toTitle() { resetCombat(); G.mode = 'title'; placeAt(TITLEP, 0); for (const id of ['over', 'pause', 'win', 'hud']) $(id).classList.add('hide'); $('title').classList.remove('hide'); }
+function toTitle() { if (REALM) { WARP.on = false; warpEl.style.opacity = '0'; switchWorld('vale'); } resetCombat(); G.mode = 'title'; placeAt(TITLEP, 0); for (const id of ['over', 'pause', 'win', 'hud']) $(id).classList.add('hide'); $('title').classList.remove('hide'); }
 $('bStart').addEventListener('click', startGame); $('bRise').addEventListener('click', rise); $('bMenu').addEventListener('click', toTitle); $('bMenu2').addEventListener('click', toTitle);
 $('bExplore').addEventListener('click', () => { $('win').classList.add('hide'); $('hud').classList.remove('hide'); G.mode = 'play'; });
 $('bResume').addEventListener('click', togglePause); $('bQuit').addEventListener('click', toTitle); $('bView2').addEventListener('click', toggleView);
@@ -455,6 +456,6 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.m
 { let s = 'ninja', v = '3p'; try { s = localStorage.getItem('shadowValePcHero') || 'ninja'; v = localStorage.getItem('shadowValePcView') || '3p'; } catch (e) { } setHero(s); if (v === '1p') toggleView(); }
 /* performance: step quality down while the frame rate stays low, up again once it recovers */
 const perf = { acc: 0, n: 0, skip: 4, good: 0 };
-function perfTick(rdt) { if (G.mode !== 'play' || document.hidden) { perf.acc = perf.n = 0; return; } if (perf.skip > 0) { perf.skip -= rdt; return; } perf.acc += rdt; perf.n++; if (perf.acc < 2) return; const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
+function perfTick(rdt) { if (G.mode !== 'play' || document.hidden || WARP.on) { perf.acc = perf.n = 0; return; } if (perf.skip > 0) { perf.skip -= rdt; return; } perf.acc += rdt; perf.n++; if (perf.acc < 2) return; const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
   if (avg > 1 / 42 && QUAL.lvl < 2) { applyQuality(QUAL.lvl + 1); grass.set([7000, 4500, 2600][QUAL.lvl]); TI.near = [80, 65, 50][QUAL.lvl]; updateTrees(P.pos.x, P.pos.z, true); perf.skip = 1.5; perf.good = 0; }
   else if (avg < 1 / 58 && QUAL.lvl > 0) { if (++perf.good >= 6) { perf.good = 0; applyQuality(QUAL.lvl - 1); grass.set([7000, 4500, 2600][QUAL.lvl]); TI.near = [80, 65, 50][QUAL.lvl]; updateTrees(P.pos.x, P.pos.z, true); perf.skip = 1.5; } } else perf.good = 0; }

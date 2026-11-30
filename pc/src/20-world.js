@@ -187,7 +187,8 @@ function treeBuilder(kind, sd) { const R = (a = 0, b = 1) => { sd = (sd * 16807)
   return { W, L, FW, FL, kind, crownY: crown.y, crownR: cr, trunkR: kind === 'oak' ? .45 : .38 }; }
 const treeMat = (map, col, spirit) => { const m = std({ map, alphaTest: .45, double: true, roughness: spirit ? .7 : .8, color: col }); if (spirit) { m.emissive = colHex(0x2a46c0); m.emissiveIntensity = .3; }
   setChunks(m, { litUserDeclarationVS: WIND_DECL, transformCoreVS: windVS(true), emissivePS: `uniform vec3 material_emissive;uniform float material_emissiveIntensity;void getEmission(){dEmission=dAlbedo*vec3(.16,.19,.12)+material_emissive*material_emissiveIntensity;}` }); return m; };
-const barkMat = setChunks(std({ map: TX.bark, normalMap: TX.barkN, roughness: .95 }), { litUserDeclarationVS: WIND_DECL, transformCoreVS: windVS(false) });
+const barkMk = col => setChunks(std({ map: TX.bark, normalMap: TX.barkN, roughness: .95, color: col }), { litUserDeclarationVS: WIND_DECL, transformCoreVS: windVS(false) });
+const barkMat = barkMk();
 const LEAFM = [treeMat(TX.leaves, 0xc8d8a8), treeMat(TX.leaves, 0xb8cca0), treeMat(TX.leaves, 0x9cc49a), treeMat(TX.leaves, 0x94bc96), treeMat(TX.leaves, 0xa8c0ff, true), treeMat(TX.leavesA, 0xffefe0), treeMat(TX.leavesA, 0xfff4ea)];
 const TV = [treeBuilder('oak', 11), treeBuilder('oak', 29), treeBuilder('pine', 37), treeBuilder('pine', 53)]; TV.push(TV[0], TV[0], TV[1]);
 const TGRID = new Map(), TG = 14; const tkey = (x, z) => Math.floor(x / TG) + ',' + Math.floor(z / TG);
@@ -206,18 +207,21 @@ let TREES = [];
   for (const t of TREES) { const tv = TV[t.v]; t.r = tv.trunkR * t.s; t.cy = t.b + tv.crownY * t.s; t.cr = tv.crownR * t.s; const k = tkey(t.x, t.z); if (!TGRID.has(k)) TGRID.set(k, []); TGRID.get(k).push(t); } }
 /* instanced drawing: near trees get full geometry, the rest get the light version; both rebuilt as the player moves */
 const TI = { near: 80, v: [] };
-{ const vf = pc.VertexFormat.getDefaultInstancingFormat(device), TM = new Float32Array(16), q = new pc.Quat(), mt = new pc.Mat4();
-  for (const t of TREES) { q.setFromEulerAngles(0, t.rot * pc.math.RAD_TO_DEG, 0); mt.setTRS(new pc.Vec3(t.x, t.b - .12, t.z), q, new pc.Vec3(t.s, t.s, t.s)); t.m = new Float32Array(mt.data); }
-  TV.forEach((tv, v) => { const n = TREES.filter(t => t.v === v).length; if (!n) { TI.v.push(null); return; }
-    const mk = (g, mat, cast) => { const mesh = new pc.Mesh(device); mesh.setPositions(new Float32Array(g.p)); mesh.setNormals(new Float32Array(g.n)); mesh.setUvs(0, new Float32Array(g.u)); mesh.setIndices(g.p.length / 3 > 65535 ? new Uint32Array(g.i) : new Uint16Array(g.i)); mesh.update();
+/* one instanced set per tree variant; leafM[v] null means bare branches */
+function buildTI(list, parent, leafM, barkM) { const vf = pc.VertexFormat.getDefaultInstancingFormat(device), q = new pc.Quat(), mt = new pc.Mat4(), out = [];
+  for (const t of list) { q.setFromEulerAngles(0, t.rot * pc.math.RAD_TO_DEG, 0); mt.setTRS(new pc.Vec3(t.x, t.b - .12, t.z), q, new pc.Vec3(t.s, t.s, t.s)); t.m = new Float32Array(mt.data); }
+  TV.forEach((tv, v) => { const n = list.filter(t => t.v === v).length; if (!n) { out.push(null); return; }
+    const mk = (g, mat, cast) => { if (!mat) return null; const mesh = new pc.Mesh(device); mesh.setPositions(new Float32Array(g.p)); mesh.setNormals(new Float32Array(g.n)); mesh.setUvs(0, new Float32Array(g.u)); mesh.setIndices(g.p.length / 3 > 65535 ? new Uint32Array(g.i) : new Uint16Array(g.i)); mesh.update();
       const vb = new pc.VertexBuffer(device, vf, n, { usage: pc.BUFFER_DYNAMIC }); const mi = new pc.MeshInstance(mesh, mat); mi.setInstancing(vb); mi.instancingCount = 0; mi.cull = false;
-      const e = new pc.Entity('trees'); e.addComponent('render', { meshInstances: [mi], castShadows: cast, receiveShadows: true }); VALE.addChild(e); return { mi, vb, buf: new Float32Array(n * 16) }; };
-    TI.v.push({ nw: mk(tv.W, barkMat, true), nl: mk(tv.L, LEAFM[v], true), fw: mk(tv.FW, barkMat, false), fl: mk(tv.FL, LEAFM[v], true), list: TREES.filter(t => t.v === v) }); }); }
+      const e = new pc.Entity('trees'); e.addComponent('render', { meshInstances: [mi], castShadows: cast, receiveShadows: true }); parent.addChild(e); return { mi, vb, buf: new Float32Array(n * 16) }; };
+    out.push({ nw: mk(tv.W, barkM, true), nl: mk(tv.L, leafM[v], true), fw: mk(tv.FW, barkM, false), fl: mk(tv.FL, leafM[v], true), list: list.filter(t => t.v === v) }); });
+  return out; }
+TI.v = TI.vale = buildTI(TREES, VALE, LEAFM, barkMat);
 let treeCX = 1e9, treeCZ = 1e9;
 function updateTrees(px, pz, force) { if (!force && Math.hypot(px - treeCX, pz - treeCZ) < 6) return; treeCX = px; treeCZ = pz; const n2 = TI.near * TI.near;
   for (const T of TI.v) { if (!T) continue; let nn = 0, nf = 0; for (const t of T.list) { const dx = t.x - px, dz = t.z - pz; if (dx * dx + dz * dz < n2) { T.nw.buf.set(t.m, nn * 16); nn++; } else { T.fw.buf.set(t.m, nf * 16); nf++; } }
-    T.nl.buf.set(T.nw.buf.subarray(0, nn * 16)); T.fl.buf.set(T.fw.buf.subarray(0, nf * 16));
-    for (const [o, c] of [[T.nw, nn], [T.nl, nn], [T.fw, nf], [T.fl, nf]]) { o.vb.setData(o.buf); o.mi.instancingCount = c; } } }
+    if (T.nl) T.nl.buf.set(T.nw.buf.subarray(0, nn * 16)); if (T.fl) T.fl.buf.set(T.fw.buf.subarray(0, nf * 16));
+    for (const [o, c] of [[T.nw, nn], [T.nl, nn], [T.fw, nf], [T.fl, nf]]) { if (!o) continue; o.vb.setData(o.buf); o.mi.instancingCount = c; } } }
 
 /* rocks, lantern posts */
 const LAMPS = [];
@@ -255,7 +259,7 @@ const LAMPS = [];
     draw(bm, bannerMat, { name: 'banners' }).render.meshInstances[0].cull = false; } }
 
 /* surface + collision queries */
-function surfaceAt(x, z, feet, wade = true, tolUp = .75) { let g = terrainH(x, z); if (wade && g < -1.05 && inLake(x, z)) g = -1.05; const tol = feet + tolUp;
+function surfaceAt(x, z, feet, wade = true, tolUp = .75) { let g = terrainH(x, z); if (REALM && REALM.floor) g = REALM.floor(x, z, g); if (wade && g < -1.05 && inLake(x, z)) g = -1.05; const tol = feet + tolUp;
   for (const b of BOXES) { if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue; const t = b.roof ? roofY(b, x, z) : b.top; if (t <= tol && t > g) g = t; }
   for (const c of CYLS) { const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.top <= tol && c.top > g) g = c.top; }
   return g; }

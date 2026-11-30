@@ -55,30 +55,30 @@ for (const c of CAMPS) { c.alive = c.comp.length; c.active = false; c.cleared = 
 function diffK() { return 1 + .16 * SHRINES.filter(s => s.state === 'pure').length; }
 function spawnEnemy(type, camp, i) {
   const d = ET[type], e = type === 'boss' ? bossE : (type === 'thrower' ? wizPool : pool).find(x => !x.used); if (!e || e.used) return null;
-  e.used = true; e.nid = NET.eidBase + (++NET.eid); e.mirror = false; e.net = null; e.tg = null; e.tgUntil = 0; e.rk = false; e.hitMe = -9; e.anim = null; e.flinch = 0; e.rag = null; e.type = type; e.def = d; e.camp = camp; const k = diffK(); e.max = Math.round(d.hp * (type === 'boss' ? 1 : k)); e.hp = e.max; e.dmg = d.dmg * (1 + .06 * (k - 1) / .16); e.spd = d.spd;
+  e.used = true; e.scr = null; e.pre = null; e.elite = null; e.nid = NET.eidBase + (++NET.eid); e.mirror = false; e.net = null; e.tg = null; e.tgUntil = 0; e.rk = false; e.hitMe = -9; e.anim = null; e.flinch = 0; e.rag = null; e.type = type; e.def = d; e.camp = camp; const k = diffK(); e.max = Math.round(d.hp * (type === 'boss' ? 1 : k)); e.hp = e.max; e.dmg = d.dmg * (1 + .06 * (k - 1) / .16); e.spd = d.spd;
   const a = i / camp.comp.length * TAU + rnd(-.3, .3), r = type === 'boss' ? 0 : rnd(4, 8); e.pos.set(camp.x + Math.sin(a) * r, 0, camp.z + Math.cos(a) * r); e.home = vec(camp.x, 0, camp.z);
   e.y = surfaceAt(e.pos.x, e.pos.z, terrainH(e.pos.x, e.pos.z) + .5, false); e.pos.y = e.y;
   e.yaw = rnd(0, TAU); e.state = 'spawn'; e.t = 0; e.cool = rnd(.5, 1.4); e.dead = false; e.deadT = 0; e.flash = 0; e.knock.set(0, 0, 0); e.vel.set(0, 0, 0); e.phase = rnd(0, 9); e.ph0 = rnd(0, 9); e.swings = 0; e.summoned = 0; e.leapCd = 3; e.aggro = false; e.warn = false; e.wander = vec(e.pos.x, 0, e.pos.z); e.wt = 0;
   e.rig.s = d.scale; e.rig.visible = true; e.rig.pos.set(e.pos.x, e.y, e.pos.z); e.rig.reset();
-  e.mat.U.set('uRim', hexLin(d.rim).map(v => v * (type === 'boss' ? .9 : .6))); e.mat.U.set('uDis', 1); e.mat.U.set('uFlash', [0, 0, 0]);
+  e.mat.U.set('uRim', hexLin(REALM && type !== 'boss' ? REALM.def.rim : d.rim).map(v => v * (type === 'boss' ? .9 : .6))); e.mat.U.set('uDis', 1); e.mat.U.set('uFlash', [0, 0, 0]);
   for (const s of e.eyes) { setSprCol(s, type === 'thrower' ? 0xc070ff : type === 'brute' ? 0xff8a3a : 0xff3040); s.visible = true; } katGlow(e, .3, d.rim); if (e.cls !== 'ninja') e.kat.visible = true;
   puff(vec(e.pos.x, e.y + .6, e.pos.z), 10, [.08, .05, .1], 1.2 * d.scale); G.enemies.push(e); camp.list.push(e);
-  if (type === 'boss') { G.boss = e; $('boss').classList.remove('hide'); } return e; }
+  if (type === 'boss') { G.boss = e; $('boss').classList.remove('hide'); } spawnHook(e, type, camp); return e; }
 function releaseEnemy(e) { e.used = false; e.rig.visible = false; e.rig.sync(); e.tele.visible = false; e.warn = false; for (const s of e.eyes) s.visible = false; if (e.cls !== 'ninja') e.kat.visible = false;
   const i = G.enemies.indexOf(e); if (i >= 0) G.enemies.splice(i, 1); const L = e.camp.list, j = L.indexOf(e); if (j >= 0) L.splice(j, 1); if (e === G.boss) { G.boss = null; $('boss').classList.add('hide'); } }
-function campAvailable(c) { if (c.cleared) return false; if (c.boss && G.phase < 1) return false; return true; }
+function campAvailable(c) { if (c.cleared) return false; if (c.need) return c.need(); if (c.boss && G.phase < 1) return false; return true; }
 function updateCamps(dt) {
   for (const c of CAMPS) {
     if (c.cleared && c.respawn && !c.active) { c.rt -= dt; if (c.rt <= 0 && Math.hypot(P.pos.x - c.x, P.pos.z - c.z) > 70) { c.cleared = false; c.alive = c.comp.length; } }
     const d = nearestPlayerDist(c.x, c.z);
-    if (!c.active && campAvailable(c) && d < (c.boss ? 38 : 56)) { c.active = true; const comp = c.comp.slice(c.comp.length - c.alive); comp.forEach((t, i) => spawnEnemy(t, c, i));
+    if (!c.active && campAvailable(c) && d < (c.ar || (c.boss ? 38 : 56))) { c.active = true; const comp = c.comp.slice(c.comp.length - c.alive); comp.forEach((t, i) => spawnEnemy(t, c, i));
       if (c.boss) { banner('将', 'The Shōgun rises in Duskhold'); SFX.wave(); } }
     else if (c.active && d > 100) { for (const e of [...c.list]) releaseEnemy(e); c.active = false; } } }
 function onCampKill(e) { const c = e.camp; c.alive = Math.max(0, c.alive - 1); if (c.alive === 0 && !c.cleared) { c.cleared = true; c.active = false; c.rt = c.respawn;
   if (c.shrine) { c.shrine.ready = true; floatText('The shrine weakens. Touch the crystal.', vec(c.x, c.shrine.h + 5, c.z), true, '#7fe6ff'); banner('浄', 'Shrine guardians defeated · touch the crystal'); } } }
 function setState(e, s) { if (e.mirror && NET.on) { if (s === 'stagger' || s === 'recover') netEv({ k: 'st', id: e.nid, s: s === 'stagger' ? 1 : 0, v: .9 }); return; } e.state = s; e.t = 0; }
 function hurtEnemy(e, dmg, from, kb, stagger, big, remote) { if (e.mirror && NET.on) { netHit(e, dmg, from, kb, stagger, big); return; }
-  if (e.dead || e.state === 'spawn') return; e.hp -= dmg; e.flash = 1; e.flinch = 1; e.aggro = true; const dx = e.pos.x - from.x, dz = e.pos.z - from.z, l = Math.hypot(dx, dz) || 1;
+  if (e.dead || e.state === 'spawn') return; if (e.pre) dmg = e.pre(e, dmg, from, kb, big); e.hp -= dmg; e.flash = 1; e.flinch = 1; e.aggro = true; const dx = e.pos.x - from.x, dz = e.pos.z - from.z, l = Math.hypot(dx, dz) || 1;
   const kbm = e.type === 'boss' ? .15 : e.type === 'brute' ? .45 : 1; e.knock.set(dx / l * kb * kbm, 0, dz / l * kb * kbm);
   const hp = vec(e.pos.x, e.y + 1.1 * e.def.scale, e.pos.z); burst(hp, big ? 22 : 12, [.75, .95, 1], big ? 9 : 6, big ? .55 : .4); burst(hp, 6, [1, .25, .2], 5, .3, .35);
   if (!remote) { G.combo++; G.comboT = 2.8; addUlt(2.5); comboPop(); G.hitStop = Math.max(G.hitStop, big ? .09 : .045); G.shake = Math.max(G.shake, big ? .3 : .14); (big ? SFX.heavy : SFX.hit)(); } else SFX.hit();
@@ -117,7 +117,7 @@ function updateShots(dt) { for (const s of shots) { if (!s.on) continue; s.life 
   const hitWorld = solidAt(s.pos.x, s.pos.y, s.pos.z);
   if (s.vis) { if (hitWorld) s.life = 0; if (s.life <= 0) { s.on = false; s.mesh.show(false); s.vis = false; } continue; }
   if (s.kind !== 'orb') { for (const e of G.enemies) { if (e.dead || e.state === 'spawn') continue; const r = .6 * e.def.scale; if (Math.hypot(e.pos.x - s.pos.x, e.pos.z - s.pos.z) < r && s.pos.y > e.y - .3 && s.pos.y < e.y + 2.3 * e.def.scale) { if (s.kind === 'fire') explode(s.pos); else hurtEnemy(e, 1, P.pos, s.kind === 'bolt' ? 2.5 : 3.5, true, false); s.life = 0; s.hit = true; break; } }
-    if (!s.hit) pvpShot(s); if (s.kind === 'fire' && !s.hit && (s.life <= 0 || hitWorld)) { s.hit = true; s.life = 0; explode(s.pos); } }
+    if (!s.hit) pvpShot(s); if (!s.hit && REALM) trialShot(s); if (s.kind === 'fire' && !s.hit && (s.life <= 0 || hitWorld)) { s.hit = true; s.life = 0; explode(s.pos); } }
   else orbHits(s);
   if (hitWorld && s.kind !== 'fire') s.life = 0;
   if (s.life <= 0) { s.on = false; s.mesh.show(false); } } }
@@ -139,7 +139,7 @@ function updateFloats(dt) { for (const f of floats) { if (f.t >= f.life) { if (f
 function addUlt(n) { if (!G.ultActive) G.ult = Math.min(100, G.ult + n); }
 let lastCombo = -1; function comboPop() { const on = G.combo >= 2; $('combo').classList.toggle('on', on); if (on && G.combo !== lastCombo) { $('comboN').textContent = G.combo; $('comboN').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 160 }); } lastCombo = G.combo; }
 function banner(k, t) { $('banK').textContent = k; $('banT').textContent = t; const bn = $('banner'); bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show'); }
-function objective() { const n = SHRINES.filter(s => s.state === 'pure').length; if (G.won) return 'The vale is free · <b>explore</b>'; if (G.phase >= 1) return 'Storm <b>Duskhold Keep</b> and defeat the Shōgun'; const r = SHRINES.find(s => s.ready && s.state === 'corrupt'); if (r) return `Touch the crystal at <b>${r.name}</b>`; return `Cleanse the shadow shrines <b>${n}/4</b>`; }
+function objective() { if (REALM) return trialObjective(); const n = SHRINES.filter(s => s.state === 'pure').length; if (G.won) return 'The vale is free · <b>explore</b>'; if (G.phase >= 1) return 'Storm <b>Duskhold Keep</b> and defeat the Shōgun'; const r = SHRINES.find(s => s.ready && s.state === 'corrupt'); if (r) return `Touch the crystal at <b>${r.name}</b>`; return `Cleanse the shadow shrines <b>${n}/4</b>`; }
 const hud = {};
 function setHud() { const hp = P.hp / 100; if (hud.hp !== hp) { $('hpF').style.transform = `scaleX(${hp})`; $('hpG').style.transform = `scaleX(${hp})`; hud.hp = hp; }
   const ul = G.ult / 100; if (hud.ul !== ul) { $('ulF').style.transform = `scaleX(${ul})`; $('ulBar').classList.toggle('full', ul >= 1); $('bUlt').classList.toggle('ready', ul >= 1); const s = $('bUlt').querySelector('s'); s && s.style.setProperty('--cd', 1 - ul); hud.ul = ul; }
@@ -149,7 +149,7 @@ function setHud() { const hp = P.hp / 100; if (hud.hp !== hp) { $('hpF').style.t
   if (G.boss) { const b = Math.max(0, G.boss.hp / G.boss.max); if (hud.boss !== b) { $('bossF').style.transform = `scaleX(${b})`; hud.boss = b; } }
   const obj = objective(); if (hud.obj !== obj) { $('obj').innerHTML = obj; hud.obj = obj; }
   const warnNear = G.enemies.some(e => e.warn && e.warnType === 'c' && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 7.5); if (hud.warn !== warnNear) { $('bCounter').classList.toggle('warn', warnNear); $('bCounter').innerHTML = (warnNear ? '<b>返</b><i>Counter</i>' : LAB[P.cls].evade) + '<s></s>'; hud.warn = warnNear; hud.dc = -1; }
-  const jl = P.gr ? '<b>昇</b><i>Boost</i>' : P.air ? (P.glide ? '<b>落</b><i>Drop</i>' : P.state !== 'dash' && airJumpsLeft() ? '<b>跳</b><i>Jump</i>' : '<b>翔</b><i>Glide</i>') : '<b>跳</b><i>Jump</i>'; if (hud.jl !== jl) { $('bJump').innerHTML = jl; hud.jl = jl; }
+  const jl = P.gr ? '<b>昇</b><i>Boost</i>' : P.air ? (G.uw ? '<b>泳</b><i>Swim</i>' : P.glide ? '<b>落</b><i>Drop</i>' : P.state !== 'dash' && airJumpsLeft() ? '<b>跳</b><i>Jump</i>' : '<b>翔</b><i>Glide</i>') : '<b>跳</b><i>Jump</i>'; if (hud.jl !== jl) { $('bJump').innerHTML = jl; hud.jl = jl; }
   const al = P.glide ? '<b>降</b><i>Dive</i>' : P.air ? '<b>墜</b><i>Plunge</i>' : LAB[P.cls].atk; if (hud.al !== al) { $('bAtk').innerHTML = al; hud.al = al; }
   const hk = !!gpTarget; if (hud.hk !== hk) { $('bHook').classList.toggle('ready', hk); $('bHook').classList.toggle('dim', !hk); hud.hk = hk; } }
 /* compass */

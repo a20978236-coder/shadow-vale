@@ -4,8 +4,8 @@ const NET = { pvp: false, score: {}, nick: '', on: false, room: null, party: nul
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 const LOCALT = { pos: P.pos, get dead() { return P.state === 'dead'; }, peer: null };
 const ETYPES = ['grunt', 'thrower', 'brute', 'boss'], ESTATES = ['spawn', 'chase', 'wind', 'recover', 'stagger', 'leapWind', 'leap'];
-const F_AIR = 1, F_GLIDE = 2, F_SWIM = 4, F_LEDGE = 8, F_DEAD = 16, F_ROLL = 32, F_DASH = 64, F_ATK = 128, F_THROW = 256, F_GR = 512, F_ULT = 1024, F_SLIDE = 2048, F_CLIMB = 4096;
-function netEv(o) { if (!NET.on) return; o.i = ++NET.seq; o.w = 'vale'; NET.ev.push({ o, t: G.t }); if (NET.ev.length > 24) NET.ev.shift(); }
+const F_AIR = 1, F_GLIDE = 2, F_SWIM = 4, F_LEDGE = 8, F_DEAD = 16, F_ROLL = 32, F_DASH = 64, F_ATK = 128, F_THROW = 256, F_GR = 512, F_ULT = 1024, F_SLIDE = 2048, F_CLIMB = 4096, F_STK = 8192;
+function netEv(o) { if (!NET.on) return; o.i = ++NET.seq; o.w = myWorld(); NET.ev.push({ o, t: G.t }); if (NET.ev.length > 24) NET.ev.shift(); }
 function allyList() { const L = []; for (const a of NET.allies.values()) if (a.inWorld && a.pr && a.pr.m === 1) L.push(a); return L; }
 function enemyTarget(e) { if (!NET.on || !NET.allies.size) return LOCALT;
   if (e.tg && G.t < e.tgUntil && (e.tg === LOCALT || (NET.allies.has(e.tg.peer) && NET.allies.get(e.tg.peer).inWorld))) return e.tg;
@@ -34,11 +34,11 @@ function mirrorEnemy(e, dt) { const n = e.net; if (!n) return; const k = 1 - Mat
     else teleShow(e, clamp(e.t / d.wind, 0, 1), d.half, 0xff2a3a, e.pos.x, e.pos.z, d.range + .3, e.yaw); }
   else e.tele.visible = false; katGlow(e, e.state === 'wind' ? .3 + .7 * clamp(e.t / d.wind, 0, 1) : .3); }
 /* the leader's snapshot of the enemies, camps and enemy orbs */
-function snapshot() { return { w: 'vale', n: ++NET.esN, c: CAMPS.reduce((m, c, i) => c.cleared ? m | (1 << i) : m, 0),
+function snapshot() { return { w: myWorld(), n: ++NET.esN, c: CAMPS.reduce((m, c, i) => c.cleared ? m | (1 << i) : m, 0),
   e: G.enemies.filter(e => e.nid).slice(0, 16).map(e => [e.nid, ETYPES.indexOf(e.type), r1(e.pos.x), r1(e.y), r1(e.pos.z), r2(e.yaw), Math.max(0, ESTATES.indexOf(e.state)), r2(e.t), r1(e.hp), e.max, (e.dead ? 1 : 0) | (e.warn ? 2 : 0) | (e.warnType === 'c' ? 4 : 0) | (e.aggro ? 8 : 0), CAMPS.indexOf(e.camp)]),
   o: shots.filter(s => s.on && s.kind === 'orb' && !s.vis).slice(0, 8).map(s => [r1(s.pos.x), r1(s.pos.y), r1(s.pos.z), r1(s.vel.x), r1(s.vel.y), r1(s.vel.z)]) }; }
 const morbs = [];
-function applySnapshot(es) { if (!es || es.w !== 'vale') return;
+function applySnapshot(es) { if (!es || es.w !== myWorld()) return;
   CAMPS.forEach((c, i) => { c.cleared = !!((es.c >> i) & 1); }); const seen = new Set();
   for (const a of es.e) { let e = G.enemies.find(x => x.nid === a[0]);
     if (!e) { if (a[10] & 1) continue; const camp = CAMPS[a[11]] || CAMPS[0]; if (!camp) continue; e = spawnEnemy(ETYPES[a[1]] || 'grunt', camp, 0); if (!e) continue; e.nid = a[0]; e.pos.set(a[2], a[3], a[4]); e.y = a[3]; e.yaw = a[5]; e.state = ESTATES[a[6]]; e.t = a[7]; }
@@ -53,8 +53,14 @@ function setLeader(v) { if (v === NET.leader) return; NET.leader = v;
   else { for (const e of G.enemies) { e.mirror = false; e.net = null; e.aggro = true; if (e.state === 'spawn') { e.state = 'chase'; e.mat.U.set('uDis', 0); } }
     for (const c of CAMPS) { const live = c.list.filter(e => !e.dead).length; c.active = live > 0; if (live) c.alive = Math.max(c.alive, live); } } }
 /* shared progress: shrines and the Shōgun */
-function questState() { const q = { s: 0, r: 0, g: G.phase }; SHRINES.forEach((s, i) => { if (s.state === 'pure') q.s |= 1 << i; if (s.ready) q.r |= 1 << i; }); return q; }
+const RCODE = { ember: 'e', frost: 'f', sky: 's', abyss: 'a' };
+function questState() { const q = { s: 0, r: 0, g: G.phase, l: {} }; SHRINES.forEach((s, i) => { if (s.state === 'pure') q.s |= 1 << i; if (s.ready) q.r |= 1 << i; });
+  for (const id in RCODE) { const r = RS[id]; if (r) q.l[RCODE[id]] = r.got.reduce((m, g, i) => g ? m | (1 << i) : m, 0); } q.tr = trialPack(); return q; }
 function applyQuest(q) { if (!q) return; let changed = false;
+  for (const id in RCODE) { const m = q.l && q.l[RCODE[id]]; if (!m) continue; if (!RS[id]) RS[id] = { got: [false, false, false], done: false }; const S = RS[id];
+    for (let i = 0; i < 3; i++) if ((m >> i) & 1 && !S.got[i]) { S.got[i] = true; if (REALM && REALM.id === id && REALM.relics[i]) { REALM.relics[i].got = true; REALM.relics[i].g.enabled = false; floatText('An ally claimed a relic', vec(P.pos.x, P.pos.y + 2.6, P.pos.z), false, '#ffe08a'); } }
+    if (!S.done && S.got.every(Boolean)) S.done = true; }
+  trialMerge(q.tr);
   SHRINES.forEach((s, i) => { if ((q.r >> i) & 1 && !s.ready && s.state === 'corrupt') { s.ready = true; changed = true; }
     if ((q.s >> i) & 1 && s.state !== 'pure') { s.ready = true; shrinePure(s); changed = true; floatText(`${s.name} cleansed by your party`, vec(P.pos.x, P.pos.y + 2.6, P.pos.z), false, '#7fe6ff'); } });
   if (changed && SHRINES.every(s => s.state === 'pure') && G.phase < 1) { G.phase = 1; banner('城', 'All shrines cleansed · Duskhold\'s gate stands open'); }
@@ -85,6 +91,7 @@ function poseAlly(a, dt) { const pr = a.pr, r = a.rig, b = r.b, f = pr.f | 0, wi
   if (f & F_GLIDE) { b.armL.rotation.z += wiz ? .5 : 1.35; if (!wiz) b.armR.rotation.z -= 1.35; b.head.rotation.x -= .7; }
   else if (f & F_LEDGE) { if (!wiz) { b.armL.rotation.x -= (f & F_CLIMB) ? 1.2 : 2.85; b.armR.rotation.x -= (f & F_CLIMB) ? 1.2 : 2.85; } else b.armL.rotation.x -= 2.6; b.thighL.rotation.x -= (f & F_CLIMB) ? 1.2 : .25; b.shinL.rotation.x += (f & F_CLIMB) ? 1.6 : .45; }
   else if (f & F_SWIM) { const mv = clamp(sp / 1.2, 0, 1); if (!wiz) { b.armL.rotation.x += (a.ph % TAU) * mv; b.armR.rotation.x += ((a.ph + Math.PI) % TAU) * mv; b.armL.rotation.z += .85 * (1 - mv); b.armR.rotation.z -= .85 * (1 - mv); } else b.armL.rotation.x += (a.ph % TAU) * mv * .8; b.head.rotation.x -= 1.05 * mv; }
+  else if (G.uw && (f & F_AIR) && !(f & (F_GR | F_ROLL | F_DEAD))) { if ((f & F_STK) && !(a.f & F_STK)) { a.swU = 0; a.stkT = a.t; } a.vy = lerp(a.vy || 0, (a.pos.y - (a.py ?? a.pos.y)) / Math.max(dt, 1e-3), .2); uwPose(b, wiz, a, sp, a.vy, dt, a.t, a.cls === 'knight'); }
   else if (f & F_AIR) { b.thighL.rotation.x -= .6; b.thighR.rotation.x -= .2; if (!wiz) { b.shinL.rotation.x += .9; b.shinR.rotation.x += .5; b.armR.rotation.z -= .45; } b.armL.rotation.z += .45; }
   if (f & F_SLIDE) { b.hips.position.y -= .22; b.thighL.rotation.x -= .75; b.thighR.rotation.x += .25; b.armL.rotation.z += .75; if (!wiz) { b.shinR.rotation.x += 1.25; b.armR.rotation.z -= .75; } }
   if (f & F_DASH) { b.spine.rotation.x += .5; b.armL.rotation.x += .9; if (!wiz) b.armR.rotation.x += .9; }
@@ -92,7 +99,7 @@ function poseAlly(a, dt) { const pr = a.pr, r = a.rig, b = r.b, f = pr.f | 0, wi
   if (f & F_THROW) { if (!wiz) b.armR.rotation.x -= 1.3; else b.armL.rotation.x += 1.3; }
   if (f & F_ROLL) { if (!(a.f & F_ROLL)) a.rollT = 0; a.rollT += dt; } else a.rollT = 9; const rollP = a.rollT < .62 ? TAU * easeIO(a.rollT / .62) : 0;
   animPost(r, a.anim || (a.anim = {}), String(f & ~(F_AIR | F_SLIDE)) + '|' + a.ac, dt, a.vel.x, a.vel.z, a.yaw, .8);
-  r.pos.set(a.pos.x, a.pos.y + PIV + ((f & F_SWIM) ? .2 * clamp(sp / 1.2, 0, 1) - .06 : 0), a.pos.z); r.rot.x = (pr.pi || 0) + rollP; r.rot.y = a.yaw; r.rot.z = pr.b || 0; a.f = f;
+  r.pos.set(a.pos.x, a.pos.y + PIV + ((f & F_SWIM) ? .2 * clamp(sp / 1.2, 0, 1) - .06 : 0) + (G.uw && (f & F_AIR) ? (a.uwY || 0) : 0), a.pos.z); a.py = a.pos.y; r.rot.x = (pr.pi || 0) + rollP; r.rot.y = a.yaw; r.rot.z = pr.b || 0; a.f = f;
   clothStep(r, dt); r.sync(); }
 function allyTags() { for (const a of NET.allies.values()) { if (!a.inWorld || !a.rig) { a.tag.style.opacity = 0; continue; } const s = project(vec(a.pos.x, a.pos.y + 2.45, a.pos.z)); if (!s) { a.tag.style.opacity = 0; continue; }
   a.tag.style.opacity = 1; a.tag.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-50%)`; a.tag.style.color = hostile(a) ? '#ff6a6a' : '#' + a.col.toString(16).padStart(6, '0'); } }
@@ -101,13 +108,13 @@ function allyTags() { for (const a of NET.allies.values()) { if (!a.inWorld || !
 function hostile(a) { return NET.pvp && a.inWorld && a.pr && a.pr.pv === 1 && a.pr.m === 1 && !a.T.dead; }
 function pvpHit(a, dmg, fx, fz) { if (G.t - (a.pvT || -9) < .18) return false; a.pvT = G.t; netEv({ k: 'd', to: a.peer, d: Math.round(dmg), x: r1(fx), z: r1(fz), pv: 1 });
   const hp = vec(a.pos.x, a.pos.y + 1.2, a.pos.z); burst(hp, 14, [1, .35, .3], 6, .4); SFX.hit(); G.hitStop = Math.max(G.hitStop, .05); return true; }
-function pvpArea(p, rad, dmg, yaw, half) { if (!NET.on || !NET.pvp) return; for (const a of NET.allies.values()) { if (!hostile(a)) continue; const dx = a.pos.x - p.x, dz = a.pos.z - p.z, d = Math.hypot(dx, dz);
+function pvpArea(p, rad, dmg, yaw, half) { if (REALM) trialArea(p, rad, dmg, yaw, half); if (!NET.on || !NET.pvp) return; for (const a of NET.allies.values()) { if (!hostile(a)) continue; const dx = a.pos.x - p.x, dz = a.pos.z - p.z, d = Math.hypot(dx, dz);
   if (d > rad + .4 || Math.abs(a.pos.y - p.y) > 2.4) continue; if (half != null && half < 3 && d > .9 && Math.abs(angDiff(yaw, Math.atan2(dx, dz))) > half) continue; pvpHit(a, dmg, p.x, p.z); } }
 function pvpShot(s) { if (!NET.on || !NET.pvp || s.vis || s.kind === 'orb') return; for (const a of NET.allies.values()) { if (!hostile(a)) continue;
   if (Math.hypot(a.pos.x - s.pos.x, a.pos.z - s.pos.z) < .65 && s.pos.y > a.pos.y - .2 && s.pos.y < a.pos.y + 2.1) { if (s.kind === 'fire') explode(s.pos); else pvpHit(a, s.kind === 'bolt' ? 12 : 10, s.pos.x - s.vel.x * .05, s.pos.z - s.vel.z * .05); s.life = 0; s.hit = true; return; } } }
 
 /* ---------- events from allies ---------- */
-function onAllyEvent(a, o) { const here = o.w === 'vale';
+function onAllyEvent(a, o) { const here = o.w === myWorld();
   if (o.k === 'h' && here && NET.leader) { const e = G.enemies.find(x => x.nid === o.id && !x.dead); if (e) hurtEnemy(e, o.d, vec(o.x, e.y, o.z), o.kb, !!o.st, !!o.bg, true); }
   else if (o.k === 'st' && here && NET.leader) { const e = G.enemies.find(x => x.nid === o.id && !x.dead); if (e) { e.warn = false; e.tele.visible = false; if (o.s && e.type !== 'boss') { setState(e, 'stagger'); e.stag = o.v || .9; } else { setState(e, 'recover'); e.swings = 0; } } }
   else if (o.k === 'd' && o.to === NET.me && here && G.mode === 'play') { if (o.pv && !NET.pvp) return; const alive = P.state !== 'dead'; hurtPlayer(o.d, vec(o.x, P.pos.y, o.z)); if (o.pv && alive && P.state === 'dead') { netEv({ k: 'ko', to: a.peer }); NET.score[a.peer] = (NET.score[a.peer] || 0) + 1; floatText(a.name + ' defeated you', vec(P.pos.x, P.pos.y + 2.4, P.pos.z), true, '#ff8a8a'); } }
@@ -138,7 +145,7 @@ function hostParty() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; 
 function joinAlly() { const L = [...NET.allies.values()].filter(a => a.pr && a.pr.m === 1); if (!L.length) return; const a = L[0]; togglePause(); placeAt(vec(a.pos.x + 1.5, a.pos.y + 1, a.pos.z + 1.5), a.yaw); }
 /* ---------- every frame ---------- */
 function myFlags() { let f = 0; if (P.air) f |= F_AIR; if (P.glide) f |= F_GLIDE; if (P.swim) f |= F_SWIM; if (P.ledge) { f |= F_LEDGE; if (P.ledge.ph === 2) f |= F_CLIMB; } if (P.state === 'dead') f |= F_DEAD; if (P.rollT > 0) f |= F_ROLL; if (P.state === 'dash' || P.state === 'lunge') f |= F_DASH;
-  if (P.state === 'attack') f |= F_ATK; if (P.state === 'throw') f |= F_THROW; if (P.gr) f |= F_GR; if (P.state === 'ult') f |= F_ULT; if (P.slide > .3) f |= F_SLIDE; return f; }
+  if (P.state === 'attack') f |= F_ATK; if (P.state === 'throw') f |= F_THROW; if (P.gr) f |= F_GR; if (P.state === 'ult') f |= F_ULT; if (P.slide > .3) f |= F_SLIDE; if (P.uwS && P.t - (P.stkT ?? -9) < .3) f |= F_STK; return f; }
 function sampleAlly(a, rt) { const B = a.buf; if (!B.length) return null; const q = B[B.length - 1];
   if (rt >= q.t) { if (B.length < 2) return q; const p = B[B.length - 2], ex = Math.min(rt - q.t, 200) / Math.max(30, q.t - p.t); return { x: q.x + (q.x - p.x) * ex * .6, y: q.y, z: q.z + (q.z - p.z) * ex * .6, r: q.r }; }
   if (rt <= B[0].t) return B[0]; for (let i = B.length - 1; i > 0; i--) { const p = B[i - 1], n = B[i]; if (rt >= p.t) { const k = (rt - p.t) / Math.max(1, n.t - p.t); return { x: p.x + (n.x - p.x) * k, y: p.y + (n.y - p.y) * k, z: p.z + (n.z - p.z) * k, r: p.r + angDiff(p.r, n.r) * k }; } } return B[0]; }
@@ -146,7 +153,7 @@ function netTick(rdt) { if (!NET.on || !NET.party) return; const dt = Math.min(r
   if (P.state === 'attack' && P.atk && P.atk !== NET.lastAtk) { NET.lastAtk = P.atk; NET.ac++; }
   const here = allyList(); setLeader(!NET.me || here.every(a => NET.me < a.peer));
   if (!NET.leader) { const L = here.reduce((m, a) => !m || a.peer < m.peer ? a : m, null); if (L && L.pr.es && L.pr.es.n !== NET.lastEs) { NET.lastEs = L.pr.es.n; applySnapshot(L.pr.es); } }
-  for (const a of NET.allies.values()) { const pr = a.pr; if (!pr) continue; const vis = pr.m === 1 && pr.w === 'vale'; if (vis && !a.inWorld) { a.pos.copy(a.tpos); a.yaw = pr.y || 0; } a.inWorld = vis;
+  for (const a of NET.allies.values()) { const pr = a.pr; if (!pr) continue; const vis = pr.m === 1 && pr.w === myWorld() && !WARP.on; if (vis && !a.inWorld) { a.pos.copy(a.tpos); a.yaw = pr.y || 0; } a.inWorld = vis;
     if (pr.h) allyRig(a, pr.h === 'wizard' || pr.h === 'knight' ? pr.h : 'ninja'); a.rig.visible = vis; if (!vis) { a.rig.sync(); continue; }
     a.T.dead = !!((pr.f | 0) & F_DEAD); const S = sampleAlly(a, performance.now() - INTERP * 1000);
     if (S) { if (Math.hypot(S.x - a.pos.x, S.z - a.pos.z) > 10) a.pos.set(S.x, S.y, S.z); else { const k = 1 - Math.exp(-30 * dt); a.pos.x += (S.x - a.pos.x) * k; a.pos.z += (S.z - a.pos.z) * k; a.pos.y += (S.y - a.pos.y) * k; } a.yaw = turnTo(a.yaw, S.r, 24, dt); }
@@ -154,7 +161,7 @@ function netTick(rdt) { if (!NET.on || !NET.party) return; const dt = Math.min(r
     poseAlly(a, dt); }
   NET.pubT -= rdt; if (NET.pubT > 0) return; NET.pubT = 1 / 12;
   const cut = G.t - 2.5; while (NET.ev.length && NET.ev[0].t < cut) NET.ev.shift();
-  const st = { v: 1, ts: Math.round(performance.now()), sq: (NET.pubN = (NET.pubN | 0) + 1), h: P.cls, w: 'vale', m: G.mode === 'play' || G.mode === 'dead' ? 1 : 0, p: [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z)], y: r2(P.yaw + P.spin), pi: r2(P.pitch), b: r2(P.bank), sp: r1(P.spd),
+  const st = { v: 1, ts: Math.round(performance.now()), sq: (NET.pubN = (NET.pubN | 0) + 1), h: P.cls, w: myWorld(), m: G.mode === 'play' || G.mode === 'dead' ? 1 : 0, p: [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z)], y: r2(P.yaw + P.spin), pi: r2(P.pitch), b: r2(P.bank), sp: r1(P.spd),
     f: myFlags(), pv: NET.pvp ? 1 : 0, nm: NET.nick || '', k: P.atk ? P.atk.k : 0, ac: NET.ac, hp: Math.round(P.hp), q: questState(), ev: NET.ev.map(x => x.o), es: NET.leader && here.length ? snapshot() : 0 };
   NET.party.presence(st); renderParty(); }
 

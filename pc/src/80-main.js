@@ -8,17 +8,18 @@ function frame(rdt) {
   if (G.mode === 'dead') { G.deadT += rdt; G.timeScale = lerp(G.timeScale, 1, rdt * .8); if (G.deadT > 1.8) { G.mode = 'over'; $('over').classList.remove('hide'); } }
   dt *= G.timeScale;
   if (G.mode === 'play' || G.mode === 'dead' || G.mode === 'over') {
-    if (G.mode === 'play') { G.playT += rdt; mvTick(dt); updatePlayer(dt); if (P.state === 'ult') updateUlt(rdt); updateMeteors(rdt); if (NET.leader || !NET.on) updateCamps(dt); updateShrines(dt); music(); updateHints(rdt); gpT -= rdt; if (gpT <= 0) { gpT = .1; findGrapple(); } } else updatePlayer(dt);
+    if (G.mode === 'play') { G.playT += rdt; if (!warpTick(rdt)) { mvTick(dt); updatePlayer(dt); } if (P.state === 'ult') updateUlt(rdt); updateMeteors(rdt); if (NET.leader || !NET.on) updateCamps(dt); updateShrines(dt); music(); updateHints(rdt); gpT -= rdt; if (gpT <= 0) { gpT = .1; findGrapple(); } } else updatePlayer(dt);
     if (!G.ultActive) for (let i = G.enemies.length - 1; i >= 0; i--) updateEnemy(G.enemies[i], dt);
     else for (const e of G.enemies) { if (e.dead) updateEnemy(e, rdt); else { e.flash = Math.max(0, e.flash - rdt * 8); e.mat.U.set('uFlash', [e.flash * .34, e.flash * .22, e.flash * .2]); } }
     if (G.mode === 'play') { G.comboT -= dt; if (G.comboT <= 0 && G.combo) { G.combo = 0; comboPop(); } setHud(); updateCompass(); }
     updateShots(dt); updateOrbs(dt); }
   else if (G.mode === 'title') { P.t += rdt; updateShrines(rdt); }
+  realmTick(G.mode === 'play' ? dt : rdt); trialFrame();
   if (G.mode !== 'pause') { posePlayer(G.mode === 'title' ? rdt : dt); updateGhosts(dt); updateArcs(dt); updateRings(dt); updateDecals(dt); updateFlash(dt);
     if (Math.random() < .5) { const a = rnd(0, TAU), r = rnd(4, 26), x = P.pos.x + Math.sin(a) * r, z = P.pos.z + Math.cos(a) * r; glows.emit(x, terrainH(x, z) + rnd(.4, 2.5), z, rnd(-.3, .3), rnd(-.1, .3), rnd(-.3, .3), rnd(2, 4), .07, .05, 1, .85, .55, 0, 0, .5); } }
-  netTick(rdt); updateCamera(rdt); camSync();
+  netTick(rdt); updateCamera(rdt); bmCamera(rdt); camSync();
   if (G.mode !== 'pause') { sparks.update(dt); glows.update(dt); smoke.update(dt); }
-  drawSprites(); enemyOverlays(); updateFloats(rdt); updateMarkers(); allyTags();
+  drawRealmCards(); drawSprites(); enemyOverlays(); updateFloats(rdt); updateMarkers(); allyTags();
   treeT -= rdt; if (treeT <= 0) { treeT = .4; updateTrees(P.pos.x, P.pos.z); } lampT -= rdt; if (lampT <= 0) { lampT = .5; updateLampLights(P.pos.x, P.pos.z); }
   /* shared shader inputs */
   uCam[0] = camera.position.x; uCam[1] = camera.position.y; uCam[2] = camera.position.z; SC.cam.setValue(uCam); SC.sun.setValue(uSunA); _wt[0] = G.t; SC.wt.setValue(G.t);
@@ -46,4 +47,4 @@ warmFx(true);
 await new Promise(r => { let n = 0; const h = () => { if (++n >= 4) { app.off('frameend', h); r(); } }; app.on('frameend', h); });
 warmFx(false); await new Promise(r => app.once('frameend', r));
 canvas.style.opacity = 1; $('bStart').disabled = false; $('bStart').textContent = 'Begin'; $('ld') && $('ld').remove();
-window.__SV = { app, G, P, HERO, CF, QUAL, applyQuality, camE, scene, startGame, cam, perf, placeAt, input, keys, SHRINES, vec, NET, setHero, toggleView, CAMPS, hostParty, joinParty, hurtPlayer, GP, togglePause, toTitle, findGrapple, get gp() { return gpTarget; } };
+window.__SV = { app, G, P, HERO, CF, QUAL, applyQuality, camE, scene, startGame, cam, perf, placeAt, input, keys, SHRINES, vec, NET, setHero, toggleView, CAMPS, hostParty, joinParty, hurtPlayer, GP, togglePause, toTitle, findGrapple, get gp() { return gpTarget; }, startWarp, switchWorld, GATES, WARP, TR, trialState, trialAdvance, get REALM() { return REALM; }, get BM() { return BM; }, get RS() { return RS; }, terrainH, surfaceAt, bmBoss, trialHitObj, hurtEnemy, get gameObj() { return objective(); } };
